@@ -1,0 +1,89 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'budget_screen.dart';
+import 'business_screen.dart';
+import 'categories_screen.dart';
+import 'common.dart';
+import 'details_screen.dart';
+import 'expense_form.dart';
+import 'income_form.dart';
+import 'period_chart.dart';
+import 'reports_screen.dart';
+import 'theme.dart';
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key});
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int _tab = 0;
+  String? _detailsCategory;
+  ReportDates _reportDates = const ReportDates.months(6);
+
+  Future<void> _addExpense() async {
+    final ledger = AppScope.read(context).ledger;
+    final fromDetails = _tab == 1 &&
+        ledger
+            .categoriesIn(ledger.currentIndex)
+            .any((c) => c.id == _detailsCategory);
+    final saved = await openScreen<bool>(context,
+        ExpenseForm(categoryId: fromDetails ? _detailsCategory : null));
+    if (saved == true && mounted) setState(() => _tab = 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final business = AppScope.of(context).profile.isBusiness;
+    final tab = _tab == 4 && !business ? 0 : _tab;
+    return OpenDetails(
+      open: (category) => setState(() {
+        _detailsCategory = category;
+        _tab = 1;
+      }),
+      child: Scaffold(
+      body: switch (tab) {
+        0 => BudgetScreen(
+            onOpenCategory: (id) => setState(() {
+                  _detailsCategory = id;
+                  _tab = 1;
+                })),
+        1 => DetailsScreen(
+            categoryId: _detailsCategory,
+            onCategory: (id) => setState(() => _detailsCategory = id)),
+        2 => ReportsScreen(
+            dates: _reportDates,
+            onDates: (d) => setState(() => _reportDates = d)),
+        3 => const CategoriesScreen(),
+        _ => const BusinessScreen(),
+      },
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: context.colors.primary,
+        foregroundColor: context.colors.onPrimary,
+        onPressed: tab == 4
+            ? () => openScreen(context, const IncomeForm())
+            : _addExpense,
+        icon: const Icon(Icons.add),
+        label: Text(tab == 4 ? 'Income' : 'Expense'),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tab,
+        onDestinationSelected: (i) => setState(() => _tab = i),
+        destinations: [
+          const NavigationDestination(
+              icon: Icon(Icons.dashboard_outlined), label: 'Budget'),
+          const NavigationDestination(
+              icon: Icon(Icons.receipt_long_outlined), label: 'Details'),
+          const NavigationDestination(icon: Icon(Icons.bar_chart), label: 'Reports'),
+          const NavigationDestination(icon: Icon(Icons.list), label: 'Categories'),
+          if (business)
+            const NavigationDestination(
+                icon: Icon(Icons.storefront_outlined), label: 'Business'),
+        ],
+      ),
+      ),
+    );
+  }
+}
