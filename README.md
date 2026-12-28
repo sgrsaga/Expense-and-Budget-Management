@@ -1,7 +1,26 @@
 # Budget
 
 An offline Android budget app for personal and small business use, built in Flutter.
-All data stays in a SQLite database on the phone.
+All data stays on the phone. There is no account and no server, and the app has no
+internet permission.
+
+## What it does
+
+The pictures use made-up entries.
+
+| Budget | Add an expense | Details | Reports |
+|:---:|:---:|:---:|:---:|
+| ![Budget screen with a jar for each category](docs/images/budget.png) | ![Adding an expense to Groceries](docs/images/add-expense.png) | ![Spending for the month, day by day](docs/images/details.png) | ![Spending by month as a bar graph](docs/images/reports.png) |
+| Each jar shows what you spent and what is left. A red border means over budget. | See what will be left in the category before you save. | Every expense in the month, by day or by category. | Compare months, and see where the money goes over time. |
+
+| Months | Business | Import | Themes |
+|:---:|:---:|:---:|:---:|
+| ![List of past months with totals](docs/images/months.png) | ![Income, expenses and profit for a shop](docs/images/business.png) | ![Checking a spreadsheet before importing it](docs/images/import.png) | ![Eight themes to choose from](docs/images/themes.png) |
+| Go to any past month or choose your own dates. Each month keeps its own budget. | A business profile adds income, profit, suppliers, customers and optional VAT. | Bring entries from another app as CSV, Excel or ODS, and check them first. | Give each profile its own colours. |
+
+It also has a PIN and fingerprint lock, export to CSV and PDF, and backup and restore.
+
+## Where the code is
 
 - `lib/core`: dates, money, VAT, budget and report calculations, and reading CSV, Excel and ODS files, with no screens or storage
 - `lib/data`: the database
