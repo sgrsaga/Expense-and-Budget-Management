@@ -10,16 +10,15 @@ class CategoriesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context), ledger = state.ledger;
-    final start = ledger.starts.last;
     final categories = ledger.categoriesIn(ledger.currentIndex);
-    final total = categories.fold(0, (t, c) => t + c.settingFor(start).amount);
+    final total = categories.fold(0, (t, c) => t + ledger.currentBudget(c));
 
     return SafeArea(
       child: ListView(padding: const EdgeInsets.all(16), children: [
         const Text('Categories',
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
         Text(
-            '${state.money(total)} budgeted a month across ${categories.length} '
+            '${state.money(total)} budgeted a ${state.unit} across ${categories.length} '
             '${categories.length == 1 ? 'category' : 'categories'}',
             style: TextStyle(color: context.colors.muted)),
         const SizedBox(height: 8),
@@ -29,13 +28,13 @@ class CategoriesScreen extends StatelessWidget {
             leading: CategoryBadge(icon: c.icon, color: c.color, size: 46),
             title: Text(c.name,
                 style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text(c.settingFor(start).carryOver
+            subtitle: Text(ledger.currentSetting(c).carryOver
                 ? 'Carries over'
-                : 'Starts fresh each month'),
+                : 'Starts fresh each ${state.unit}'),
             trailing: Text(
-              c.settingFor(start).amount == 0
+              ledger.currentBudget(c) == 0
                   ? 'Set budget'
-                  : state.compact(c.settingFor(start).amount),
+                  : state.compact(ledger.currentBudget(c)),
               style: const TextStyle(
                   fontSize: 16, fontWeight: FontWeight.w700, fontFeatures: figures),
             ),

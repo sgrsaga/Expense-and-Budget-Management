@@ -1,8 +1,13 @@
+import 'cycle.dart';
 import 'vat.dart';
 
 enum ProfileKind { personal, business }
 
 const defaultTheme = 'sunshine';
+
+/// Ways to show the categories on the Budget screen. The names are stored, so
+/// never rename one.
+enum BudgetView { jars, bars, columns, heatMap, pie }
 
 typedef DbRow = Map<String, Object?>;
 
@@ -18,6 +23,11 @@ class Profile {
     this.vatRegistered = false,
     this.vatRate = defaultVatRate,
     this.theme = defaultTheme,
+    this.period = BudgetPeriod.month,
+    this.firstMonth = 1,
+    this.customStart = 0,
+    this.customDays = 30,
+    this.view = BudgetView.jars,
   });
 
   final String id;
@@ -44,7 +54,27 @@ class Profile {
   /// Key of the colours this profile is shown in.
   final String theme;
 
-  Profile copyWith({String? name, String? currency, int? startDay, int? nextStart, bool? vatRegistered, int? vatRate, String? theme}) =>
+  /// How long each budget lasts.
+  final BudgetPeriod period;
+
+  /// The calendar month, 1 to 12, in which a period longer than a month starts.
+  final int firstMonth;
+
+  /// First day and length of the custom dates the user chose. Periods of the
+  /// same length follow, and come before.
+  final int customStart;
+  final int customDays;
+
+  /// How the Budget screen shows the categories.
+  final BudgetView view;
+
+  /// First day of the custom period that [day] is in.
+  int customStartOf(int day) =>
+      customStart + ((day - customStart) / customDays).floor() * customDays;
+
+  Cycle get cycle => Cycle(period, firstMonth, startDay);
+
+  Profile copyWith({String? name, String? currency, int? startDay, int? nextStart, bool? vatRegistered, int? vatRate, String? theme, BudgetPeriod? period, int? firstMonth, int? customStart, int? customDays, BudgetView? view}) =>
       Profile(
         id: id,
         name: name ?? this.name,
@@ -55,6 +85,11 @@ class Profile {
         vatRegistered: vatRegistered ?? this.vatRegistered,
         vatRate: vatRate ?? this.vatRate,
         theme: theme ?? this.theme,
+        period: period ?? this.period,
+        firstMonth: firstMonth ?? this.firstMonth,
+        customStart: customStart ?? this.customStart,
+        customDays: customDays ?? this.customDays,
+        view: view ?? this.view,
       );
 
   DbRow toRow() => {
@@ -67,6 +102,11 @@ class Profile {
         'vat_registered': vatRegistered ? 1 : 0,
         'vat_rate': vatRate,
         'theme': theme,
+        'period_months': period.months,
+        'first_month': firstMonth,
+        'custom_start': customStart,
+        'custom_days': customDays,
+        'budget_view': view.name,
       };
 
   factory Profile.fromRow(DbRow r) => Profile(
@@ -79,6 +119,12 @@ class Profile {
         vatRegistered: r['vat_registered'] == 1,
         vatRate: r['vat_rate'] as int,
         theme: r['theme'] as String,
+        period: BudgetPeriod.of(r['period_months'] as int),
+        firstMonth: r['first_month'] as int,
+        customStart: r['custom_start'] as int,
+        customDays: r['custom_days'] as int,
+        view: BudgetView.values.asNameMap()[r['budget_view']] ??
+            BudgetView.jars,
       );
 }
 
@@ -90,15 +136,30 @@ class BudgetSetting {
     required this.fromStart,
     required this.amount,
     required this.carryOver,
+    this.period = BudgetPeriod.month,
+    this.days = 30,
   });
 
   final String id;
 
-  /// Start day of the first month this applies to.
+  /// Start day of the first month or custom period this applies to.
   final int fromStart;
   final int amount;
 
-  /// Whether what is left at the end of a month moves into the next one.
+  /// What the amount was entered for. It is converted if the profile's budgets
+  /// now last longer or shorter.
+  final BudgetPeriod period;
+
+  /// Length of the custom period that the amount was entered for.
+  final int days;
+
+  /// The amount for one budget period of [p].
+  int amountFor(Profile p) {
+    final from = period.span(days), to = p.period.span(p.customDays);
+    return from == to ? amount : (amount * to / from).round();
+  }
+
+  /// Whether what is left at the end of a period moves into the next one.
   final bool carryOver;
 
   DbRow toRow(String categoryId) => {
@@ -107,6 +168,8 @@ class BudgetSetting {
         'from_start': fromStart,
         'amount': amount,
         'carry_over': carryOver ? 1 : 0,
+        'months': period.months,
+        'days': days,
       };
 
   factory BudgetSetting.fromRow(DbRow r) => BudgetSetting(
@@ -114,6 +177,8 @@ class BudgetSetting {
         fromStart: r['from_start'] as int,
         amount: r['amount'] as int,
         carryOver: r['carry_over'] == 1,
+        period: BudgetPeriod.of(r['months'] as int),
+        days: r['days'] as int,
       );
 }
 
@@ -149,6 +214,13 @@ class Category {
   BudgetSetting settingFor(int monthStart) => settings.lastWhere(
       (s) => s.fromStart <= monthStart,
       orElse: () => settings.first);
+
+  /// The last day in use between two days, or null if there is none.
+  int? lastUseIn(int first, int last) {
+    final removed = removedFrom;
+    final day = removed != null && removed <= last ? removed - 1 : last;
+    return day < first || day < settings.first.fromStart ? null : day;
+  }
 
   Category removedAt(int monthStart) => Category(
         id: id,

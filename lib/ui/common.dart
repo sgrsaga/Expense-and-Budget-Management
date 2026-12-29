@@ -39,8 +39,8 @@ void showMessage(ScaffoldMessengerState messenger, String text, [Undo? undo]) {
     ));
 }
 
-/// Previous month, the dates on screen and next month. Tapping the dates opens
-/// every month and a choice of other dates.
+/// The previous budget period, the dates on screen and the next period. Tapping
+/// the dates opens every period and a choice of other dates.
 class MonthBar extends StatelessWidget {
   const MonthBar({super.key});
 
@@ -52,7 +52,7 @@ class MonthBar extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       if (!custom)
         IconButton(
-          tooltip: 'Previous month',
+          tooltip: 'Previous ${state.unit}',
           color: context.colors.ink,
           onPressed: i == 0 ? null : () => state.viewMonth(i - 1),
           icon: const Icon(Icons.chevron_left),
@@ -68,7 +68,7 @@ class MonthBar extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Flexible(
               child: Text(range,
-                  semanticsLabel: '$range, choose a month or other dates',
+                  semanticsLabel: '$range, choose a ${state.unit} or other dates',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -80,14 +80,14 @@ class MonthBar extends StatelessWidget {
       ),
       if (custom)
         IconButton(
-          tooltip: 'Back to this month',
+          tooltip: 'Back to this ${state.unit}',
           color: context.colors.ink,
           onPressed: () => state.viewMonth(state.ledger.currentIndex),
           icon: const Icon(Icons.close),
         )
       else
         IconButton(
-          tooltip: 'Next month',
+          tooltip: 'Next ${state.unit}',
           color: context.colors.ink,
           onPressed: state.viewingCurrent ? null : () => state.viewMonth(i + 1),
           icon: const Icon(Icons.chevron_right),
@@ -253,19 +253,45 @@ Future<int?> pickDay(BuildContext context, int current) async {
   return picked == null ? null : dayFromDate(picked);
 }
 
-/// Asks for a first and last day within the profile's months.
-Future<(int, int)?> pickRange(BuildContext context, int first, int last) async {
-  final ledger = AppScope.read(context).ledger;
+/// Asks for today or a later day.
+Future<int?> pickFutureDay(BuildContext context, int current) async {
+  final today = AppScope.read(context).today;
+  final picked = await showDatePicker(
+    context: context,
+    initialDate: _localDate(current < today ? today : current),
+    firstDate: _localDate(today),
+    lastDate: _localDate(today + 3653),
+  );
+  return picked == null ? null : dayFromDate(picked);
+}
+
+/// Asks for a first and last day, within the profile's months unless [within]
+/// gives other limits.
+Future<(int, int)?> pickRange(BuildContext context, int first, int last,
+    {(int, int)? within}) async {
+  final state = AppScope.read(context);
+  final (from, to) = within ??
+      (
+        state.ledger.starts.first,
+        state.ledger.lastDay(state.ledger.currentIndex)
+      );
   final picked = await showDateRangePicker(
     context: context,
-    firstDate: _localDate(ledger.starts.first),
-    lastDate: _localDate(ledger.lastDay(ledger.currentIndex)),
+    firstDate: _localDate(from),
+    lastDate: _localDate(to),
     initialDateRange:
         DateTimeRange(start: _localDate(first), end: _localDate(last)),
   );
   return picked == null
       ? null
       : (dayFromDate(picked.start), dayFromDate(picked.end));
+}
+
+/// A share of a whole, such as 12%.
+String percent(int part, int whole) {
+  if (whole == 0 || part == 0) return '0%';
+  final p = part * 100 / whole;
+  return p < 1 ? 'under 1%' : '${p.round()}%';
 }
 
 class SectionTitle extends StatelessWidget {

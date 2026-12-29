@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:budget_app/core/app_version.dart';
 import 'package:budget_app/core/day.dart';
+import 'package:budget_app/core/models.dart';
 import 'package:budget_app/data/database.dart';
 import 'package:budget_app/main.dart';
 import 'package:budget_app/state/app_lock.dart';
@@ -95,7 +97,9 @@ void main() {
       await tap(text('18%'));
       expect(text('Includes Rs 900.00 VAT'), findsOneWidget);
       await tap(text('Save expense'));
-      expect(text('Rs 5,900'), findsOneWidget);
+      // Once for the total and once on the jar.
+      expect(text('Rs 5,900'), findsNWidgets(2));
+      expect(text('Rs 4,100 left of Rs 10,000'), findsOneWidget);
       expect(text('Rs 4,100 left'), findsOneWidget);
       expect(text('of Rs 10,000'), findsOneWidget);
 
@@ -196,6 +200,86 @@ void main() {
       expect(text('No backup made yet.'), findsOneWidget);
       await tap(find.byType(BackButton));
 
+      // Every view of the categories lays out and opens a category.
+      await tester.pump(const Duration(seconds: 6));
+      await settle();
+      for (final (from, to) in [
+        ('Jars', 'Horizontal bars'),
+        ('Horizontal bars', 'Vertical bars'),
+        ('Vertical bars', 'Heat map'),
+        ('Heat map', 'Pie chart'),
+      ]) {
+        await tap(text(from));
+        await tap(find.widgetWithText(CheckedPopupMenuItem<BudgetView>, to));
+        await show(find.bySemanticsLabel(RegExp('^Stock, .* spent')));
+        await show(text('Add category'));
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+        await settle();
+      }
+      await tap(find.bySemanticsLabel(RegExp('^Stock, .* spent')));
+      expect(find.textContaining('spent on Stock'), findsOneWidget);
+      await tap(text('All'));
+      await tap(text('Budget'));
+      await tap(text('Pie chart'));
+      await tap(find.widgetWithText(CheckedPopupMenuItem<BudgetView>, 'Jars'));
+
+      // Custom dates begin as the month on screen.
+      await menu('Edit Business');
+      await tap(text('Custom dates'));
+      expect(text('1 Jan – 31 Jan, 31 days'), findsOneWidget);
+      await tap(text('Save profile'));
+      await tap(text('1 Jan – 31 Jan'));
+      await tap(text('Change budget dates'));
+      await tap(text('Month'));
+      await tap(text('Save profile'));
+
+      // Budget by the year, look around, and go back to months.
+      await tester.pump(const Duration(seconds: 6));
+      await settle();
+      await menu('Edit Business');
+      await tap(text('Year'));
+      expect(find.textContaining('100 a month becomes 1200 a year'), findsOneWidget);
+      await tap(text('Save profile'));
+      expect(text('1 Jan – 31 Dec'), findsOneWidget);
+      expect(text('of Rs 120,000'), findsOneWidget);
+      await tap(text('1 Jan – 31 Dec'));
+      await tap(text('Change month dates'));
+      await show(text('How your years will run'));
+      await tap(find.byType(BackButton));
+      await tap(text('Details'));
+      expect(find.textContaining('whole year'), findsOneWidget);
+      await tap(text('Categories'));
+      await tap(text('Stock'));
+      expect(field('Yearly budget'), findsOneWidget);
+      await tap(find.byType(BackButton));
+      await tap(text('Budget'));
+      await menu('Edit Business');
+      await tap(text('Month'));
+      await tap(text('Save profile'));
+      expect(text('1 Jan – 31 Jan'), findsOneWidget);
+
+      // Set a reminder, then change and delete it.
+      await menu('Reminders');
+      await tap(text('Add reminder'));
+      await tap(text('Save reminder'));
+      expect(text('Say what the reminder is for.'), findsOneWidget);
+      await type(field('Remind me about'), 'Credit card bill');
+      await tap(text('9:00 AM'));
+      await tap(text('OK'));
+      await tap(text('Month'));
+      await tap(text('Save reminder'));
+      expect(find.textContaining('Tomorrow, 9:00 AM'), findsOneWidget);
+      await tap(text('Credit card bill'));
+      await tap(text('Do not repeat'));
+      await tap(text('Save reminder'));
+      expect(state.reminders.single.$1.repeat.name, 'once');
+      await tap(text('Credit card bill'));
+      await tap(text('Delete'));
+      expect(state.reminders, isEmpty);
+      await tester.pump(const Duration(seconds: 6));
+      await settle();
+      await tap(find.byType(BackButton));
+
       // Lay out every icon and colour.
       await tester.pump(const Duration(seconds: 6));
       await settle();
@@ -233,6 +317,7 @@ void main() {
 
       await tap(text('Budget'));
       await tap(find.widgetWithText(TextButton, 'Business'));
+      await show(text('Version $appVersion'));
       await tap(text('App lock'));
       await tap(text('Lock with a PIN'));
       await pin('1234');

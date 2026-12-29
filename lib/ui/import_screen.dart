@@ -87,7 +87,7 @@ class _ImportScreenState extends State<ImportScreen> {
   Future<void> _import(List<ImportRow> rows) => _run(() async {
         final names = {for (final r in rows) r.category};
         final state = AppScope.read(context);
-        final months = state.ledger.starts.length;
+        final months = state.ledger.monthStarts.length;
         final undo = await state.importRows(rows, {
           for (final n in names)
             n: ?_targetFor(n),
@@ -95,7 +95,7 @@ class _ImportScreenState extends State<ImportScreen> {
         if (mounted) {
           setState(() => _done = (
                 count: rows.length,
-                olderMonths: state.ledger.starts.length > months,
+                olderMonths: state.ledger.monthStarts.length > months,
                 undo: undo
               ));
         }

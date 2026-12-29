@@ -1,18 +1,30 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:budget_app/core/cycle.dart';
 import 'package:budget_app/core/day.dart';
+import 'package:budget_app/core/ledger.dart';
 import 'package:budget_app/core/models.dart';
+import 'package:budget_app/core/reminder.dart';
 import 'package:budget_app/core/report.dart';
 import 'package:budget_app/core/sheet_import.dart';
 import 'package:budget_app/core/trend.dart';
 import 'package:budget_app/core/vat.dart';
 import 'package:budget_app/data/database.dart';
 import 'package:budget_app/state/app_state.dart';
+import 'package:budget_app/state/notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+class _Phone extends Notifications {
+  List<Notice> notices = [];
+
+  @override
+  Future<void> schedule(List<Notice> notices) async => this.notices = notices;
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late AppDatabase db;
   late AppState state;
   late DateTime now;
@@ -329,17 +341,182 @@ void main() {
     await other.close();
   });
 
+  test('budgets are monthly unless another period is chosen', () async {
+    expect(state.profile.period, BudgetPeriod.month);
+  });
+
+  test('budgets can last a quarter or a year, and go back to months', () async {
+    await state.createProfile(
+        name: 'Second', kind: ProfileKind.personal, currency: 'USD', startDay: 1);
+    now = DateTime(2027, 2, 3);
+    await state.refreshDate();
+    final c = await food(budget: 10000, carry: true);
+    await state.saveExpense(
+        categoryId: c.id, amount: 2500, day: state.today, note: '');
+    Future<void> use(BudgetPeriod p, [int first = 1]) => state.updateProfile(
+        name: 'Second', currency: 'USD', period: p, firstMonth: first);
+    CategoryMonth now_() => state.ledger.month(c.id, state.ledger.currentIndex);
+
+    await use(BudgetPeriod.quarter);
+    expect(state.ledger.starts, [dayOf(2027, 1, 1)]);
+    expect((state.viewFirst, state.viewLast),
+        (dayOf(2027, 1, 1), dayOf(2027, 3, 31)));
+    expect((now_().available, now_().remaining), (30000, 27500));
+
+    // A new quarterly amount, and what is left moves to the next quarter.
+    await food(budget: 60000);
+    expect(now_().remaining, 57500);
+    now = DateTime(2027, 4, 1);
+    await state.refreshDate();
+    expect(state.ledger.starts, [dayOf(2027, 1, 1), dayOf(2027, 4, 1)]);
+    expect(now_().available, 60000 + 57500);
+
+    await use(BudgetPeriod.year);
+    expect(state.viewLast, dayOf(2027, 12, 31));
+    expect((now_().available, now_().spent), (240000, 2500));
+    expect((await reopened()).profile.period, BudgetPeriod.year);
+    // Charts and reports still go by month.
+    expect(Report.all(state.ledger).months, hasLength(4));
+    final t = Trend(state.ledger, dayOf(2027, 1, 1), dayOf(2027, 4, 30));
+    expect(t.spent, [0, 2500, 0, 0]);
+
+    // January was never touched, and February keeps its later amount.
+    await use(BudgetPeriod.month);
+    expect(state.ledger.starts, hasLength(4));
+    expect(state.ledger.month(c.id, 0).budget, 0);
+    expect(state.ledger.month(c.id, 1).budget, 20000);
+    expect(now_().budget, 20000);
+  });
+
+  test('custom dates repeat, and each period keeps its own budget', () async {
+    final c = await food(budget: 10000, carry: false);
+    Future<void> use(BudgetPeriod p, [int start = 0, int days = 30]) =>
+        state.updateProfile(
+            name: 'Home', currency: 'USD', period: p, customStart: start, customDays: days);
+    CategoryMonth at(int i) => state.ledger.month(c.id, i);
+
+    // Ten days, today being the third.
+    await use(BudgetPeriod.custom, dayOf(2027, 1, 10), 10);
+    expect((state.viewFirst, state.viewLast),
+        (dayOf(2027, 1, 10), dayOf(2027, 1, 19)));
+    expect(state.viewingCurrent, isTrue);
+    expect(at(state.viewIndex).budget, (10000 * 10 / (365.25 / 12)).round());
+    await food(budget: 5000, carry: false);
+    await state.saveExpense(categoryId: c.id, amount: 700, day: state.today, note: '');
+    final first = state.viewIndex;
+    expect(at(first).remaining, 4300);
+    expect(at(first - 1).budget, isNot(5000));
+
+    now = DateTime(2027, 1, 20);
+    await state.refreshDate();
+    expect(state.viewFirst, dayOf(2027, 1, 20));
+    await food(budget: 8000, carry: false);
+    expect((at(first).budget, at(first + 1).budget), (5000, 8000));
+    expect((await reopened()).ledger.starts, state.ledger.starts);
+
+    // Longer dates convert the amount, and a new amount still applies after
+    // going back to months.
+    await use(BudgetPeriod.custom, dayOf(2027, 1, 10), 20);
+    expect(at(state.viewIndex).budget, 16000);
+    await use(BudgetPeriod.month);
+    expect(state.ledger.starts, hasLength(1));
+    await food(budget: 12345, carry: false);
+    expect(at(0).budget, 12345);
+  });
+
+  test('a reminder reaches the phone at its local day and time', () async {
+    final phone = _Phone();
+    state = AppState(db, clock: () => now, notifications: phone);
+    await state.load();
+    final undo = await state.saveReminder(
+        title: 'Credit card bill', day: dayOf(2027, 1, 30), minute: 15 * 60 + 30,
+        repeat: Repeat.once, note: 'Visa');
+    final n = phone.notices.single;
+    expect((n.title, n.text, n.day, n.minute),
+        ('Credit card bill', 'Sat 30 Jan, 3:30 PM · Visa', dayOf(2027, 1, 30), 930));
+
+    // Other profiles' reminders still come, and say whose they are.
+    await state.createProfile(
+        name: 'Shop', kind: ProfileKind.business, currency: 'LKR', startDay: 1);
+    expect(state.reminders, isEmpty);
+    await state.refreshDate();
+    expect(phone.notices.single.text, 'Sat 30 Jan, 3:30 PM · Home · Visa');
+
+    final backup = AppState.readBackup(await state.backup());
+    await undo();
+    expect(phone.notices, isEmpty);
+    await state.restore(backup);
+    expect(phone.notices, hasLength(1));
+
+    now = DateTime(2027, 1, 30, 15, 30);
+    await state.refreshDate();
+    expect(phone.notices, isEmpty);
+    await state.switchProfile(state.profiles.first.id);
+    expect(state.reminders.single.$2, isNull);
+  });
+
+  test('each profile keeps its own view', () async {
+    expect(state.profile.view, BudgetView.jars);
+    await state.setView(BudgetView.pie);
+    expect((await reopened()).profile.view, BudgetView.pie);
+  });
+
+  test('an expense can go before the first month of a longer period', () async {
+    await state.updateProfile(
+        name: 'Home', currency: 'USD', period: BudgetPeriod.year, firstMonth: 6);
+    final c = await food(budget: 120000);
+    expect(state.ledger.starts.single, dayOf(2026, 6, 25));
+    await state.saveExpense(
+        categoryId: c.id, amount: 500, day: dayOf(2026, 7, 1), note: '');
+    expect(state.ledger.month(c.id, 0).remaining, 119500);
+    await state.updateProfile(
+        name: 'Home', currency: 'USD', period: BudgetPeriod.month);
+    expect(state.ledger.starts.first, dayOf(2026, 6, 25));
+    // Its category appears in that month, without a budget.
+    expect(state.ledger.categoriesIn(0).single.id, c.id);
+    expect(state.ledger.month(c.id, 0).spent, 500);
+    expect(state.ledger.month(c.id, 0).trackOnly, isTrue);
+  });
+
+  test('a backup from before budget periods is restored as monthly', () async {
+    final c = await food();
+    final data = jsonDecode(utf8.decode(await state.backup())) as Map<String, Object?>;
+    data['schema'] = 2;
+    final tables = data['tables'] as Map;
+    tables.remove('reminders');
+    for (final p in tables['profiles'] as List) {
+      (p as Map)
+        ..remove('period_months')
+        ..remove('first_month')
+        ..remove('custom_start')
+        ..remove('custom_days')
+        ..remove('budget_view');
+    }
+    for (final s in tables['budget_settings'] as List) {
+      (s as Map)..remove('months')..remove('days');
+    }
+    await state.restore(AppState.readBackup(utf8.encode(jsonEncode(data))));
+    expect(state.profile.period, BudgetPeriod.month);
+    expect(state.ledger.month(c.id, 0).available, 10000);
+  });
+
   test('a database from version 0.2.0 keeps its entries', () async {
     final path = '${Directory.systemTemp.createTempSync().path}/old.db';
     final old = await databaseFactoryFfiNoIsolate.openDatabase(path,
         options: OpenDatabaseOptions(
             version: 1,
-            onCreate: (db, _) => db.execute(
+            onCreate: (db, _) async {
+              await db.execute('CREATE TABLE budget_settings (id TEXT PRIMARY KEY, '
+                  'category_id TEXT NOT NULL, from_start INTEGER NOT NULL, '
+                  'amount INTEGER NOT NULL, carry_over INTEGER NOT NULL, '
+                  'updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)');
+              await db.execute(
                 'CREATE TABLE profiles (id TEXT PRIMARY KEY, name TEXT NOT NULL, '
                 'kind TEXT NOT NULL, currency TEXT NOT NULL, start_day INTEGER NOT NULL, '
                 'next_start INTEGER NOT NULL, vat_registered INTEGER NOT NULL, '
                 'vat_rate INTEGER NOT NULL, updated_at INTEGER NOT NULL, '
-                'deleted INTEGER NOT NULL DEFAULT 0)')));
+                'deleted INTEGER NOT NULL DEFAULT 0)');
+            }));
     await old.insert('profiles', {
       'id': 'p', 'name': 'Old', 'kind': 'personal', 'currency': 'LKR', //
       'start_day': 1, 'next_start': 1, 'vat_registered': 0, 'vat_rate': 1800,
@@ -349,7 +526,8 @@ void main() {
     final updated =
         await AppDatabase.open(factory: databaseFactoryFfiNoIsolate, path: path);
     final p = (await updated.profiles()).single;
-    expect((p.name, p.theme), ('Old', defaultTheme));
+    expect(await updated.reminders(), isEmpty);
+    expect((p.name, p.theme, p.period), ('Old', defaultTheme, BudgetPeriod.month));
     await updated.close();
   });
 }

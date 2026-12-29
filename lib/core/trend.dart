@@ -19,8 +19,9 @@ class Period {
 /// Spending and income over time between two days. Amounts are what was paid,
 /// including any VAT, the same as in the budget.
 class Trend {
-  Trend(this.ledger, int first, int last)
-      : periods = _periods(ledger, first, last) {
+  Trend(Ledger ledger, int first, int last)
+      : ledger = ledger.byMonth,
+        periods = _periods(ledger.byMonth, first, last) {
     final n = periods.length;
     for (final e in ledger.expenses) {
       final i = _periodOf(e.day);
@@ -38,6 +39,7 @@ class Trend {
     }
   }
 
+  /// Always month by month, however long the budgets last.
   final Ledger ledger;
 
   /// Oldest first.

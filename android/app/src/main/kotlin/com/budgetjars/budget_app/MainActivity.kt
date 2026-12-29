@@ -1,7 +1,9 @@
 package com.budgetjars.budget_app
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -9,6 +11,7 @@ import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -22,6 +25,7 @@ import java.io.InputStream
 class MainActivity : FlutterFragmentActivity() {
     private var pendingSave: Pair<ByteArray, MethodChannel.Result>? = null
     private var pendingOpen: MethodChannel.Result? = null
+    private var pendingAllow: MethodChannel.Result? = null
     private val busy get() = pendingSave != null || pendingOpen != null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -40,12 +44,61 @@ class MainActivity : FlutterFragmentActivity() {
             hideInRecents(call.arguments()!!)
             result.success(null)
         }
+        MethodChannel(messenger, "budget_app/reminders").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "schedule" -> {
+                    Reminders.replace(this, call.arguments()!!)
+                    result.success(null)
+                }
+                "allow" -> allowNotifications(result)
+                "status" -> result.success(
+                    mapOf("allowed" to Reminders.allowed(this), "exact" to Reminders.exact(this))
+                )
+                "settings" -> {
+                    openReminderSettings(exact = call.arguments()!!)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(messenger, "budget_app/files").setMethodCallHandler { call, result ->
             when (call.method) {
                 "save" -> save(call.argument("name")!!, call.argument("type")!!, call.argument("bytes")!!, result)
                 "open" -> open(result)
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    /** Asks to show notifications, if Android needs that. Answers whether it may. */
+    private fun allowNotifications(result: MethodChannel.Result) {
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (granted || pendingAllow != null) return result.success(Reminders.allowed(this))
+        pendingAllow = result
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), ALLOW_REQUEST)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != ALLOW_REQUEST) return
+        pendingAllow?.success(Reminders.allowed(this))
+        pendingAllow = null
+    }
+
+    private fun openReminderSettings(exact: Boolean) {
+        val app = Uri.fromParts("package", packageName, null)
+        val intent = when {
+            exact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, app)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ->
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)
+        }
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
         }
     }
 
@@ -133,6 +186,7 @@ class MainActivity : FlutterFragmentActivity() {
 
 private const val SAVE_REQUEST = 4701
 private const val OPEN_REQUEST = 4702
+private const val ALLOW_REQUEST = 4703
 private const val MAX_FILE_SIZE = 30 shl 20
 
 /** All bytes of [input], or null if there are more than [limit]. */

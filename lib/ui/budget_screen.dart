@@ -4,10 +4,11 @@ import '../core/ledger.dart';
 import '../core/models.dart';
 import 'category_form.dart';
 import 'category_icon.dart';
+import 'category_views.dart';
 import 'common.dart';
 import 'theme.dart';
 
-/// What is left this month, in total and for each category.
+/// What was spent and is left this month, in total and for each category.
 class BudgetScreen extends StatelessWidget {
   const BudgetScreen({super.key, required this.onOpenCategory});
   final ValueChanged<String> onOpenCategory;
@@ -19,65 +20,93 @@ class BudgetScreen extends StatelessWidget {
     final ledger = state.ledger, i = state.viewIndex;
     final categories = ledger.categoriesIn(i);
     final anyBudget = categories.any((c) => !ledger.month(c.id, i).trackOnly);
-    final total = ledger.totalRemaining(i);
+    final total = ledger.totalSpent(i), available = ledger.totalAvailable(i);
+    final left = available - total;
     final last = ledger.lastDay(i), length = last - ledger.firstDay(i) + 1;
     final daysLeft = (last - state.today + 1).clamp(1, length);
     final current = state.viewingCurrent;
 
-    final spent = state.compact(
-        ledger.expensesBetween(ledger.firstDay(i), last).fold(0, (t, e) => t + e.amount));
     final pace = !current
-        ? anyBudget
-            ? 'Month finished\n$spent spent'
-            : 'Month finished'
+        ? '${state.profile.period.title} finished'
         : '$daysLeft ${daysLeft == 1 ? 'day' : 'days'} to go'
-            '${!anyBudget ? '' : total > 0 ? '\nabout ${state.compact(total ~/ daysLeft)} a day' : '\nnothing left to spend'}';
+            '${!anyBudget ? '' : left > 0 ? '\nabout ${state.compact(left ~/ daysLeft)} a day' : '\nnothing left to spend'}';
+
+    final items = [for (final c in categories) (c, ledger.month(c.id, i))];
+    final view = state.profile.view, jars = view == BudgetView.jars;
+    final note = current
+        ? anyBudget
+            ? null
+            : 'Open Categories and give each one a budget to '
+                'see what is left here.'
+        : anyBudget
+            ? 'This ${state.unit} has ended.${jars ? ' Jars show what you spent, and are filled to what was left.' : ''}'
+            : 'This ${state.unit} has ended. It had no budgets, so this is what was spent.';
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Hero(
-        amount: anyBudget ? state.compact(total.abs()) : spent,
-        caption: anyBudget
-            ? '${total < 0 ? 'over the budget of' : 'left of'} ${state.compact(ledger.totalAvailable(i))}'
-            : 'spent',
+        amount: state.compact(total),
+        caption: 'spent',
+        balance: anyBudget
+            ? '${state.compact(left.abs())} '
+                '${left < 0 ? 'over the budget of' : 'left of'} ${state.compact(available)}'
+            : null,
         side: pace,
         passed: current ? 1 - daysLeft / length : null,
       ),
       Expanded(
         child: CustomScrollView(slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-            sliver: SliverToBoxAdapter(
-              child: Text(
-                !current && !anyBudget
-                    ? 'This month has ended. It had no budgets, so this is what was spent.'
-                    : !current
-                    ? 'This month has ended. Jars show what you spent, and are filled to what was left.'
-                    : anyBudget
-                        ? 'Jars show what you spent, and are filled to what is left. '
-                            'Below the mark on its edge, you are spending faster than the month is passing.'
-                        : 'Open Categories and give each one a monthly budget to '
-                            'see what is left here.',
-                style: TextStyle(color: context.colors.muted),
+          if (note != null)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              sliver: SliverToBoxAdapter(
+                child: Text(note, style: TextStyle(color: context.colors.muted)),
               ),
             ),
+          const SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            sliver: SliverToBoxAdapter(
+                child: Align(
+                    alignment: Alignment.centerLeft, child: ViewPicker())),
           ),
+          if (!jars)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+              sliver: SliverList.list(children: [
+                CategoryView(
+                  view: view,
+                  items: items,
+                  onOpen: onOpenCategory,
+                ),
+                if (current)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: OutlinedButton.icon(
+                      style: outlinedStyle(context),
+                      onPressed: () =>
+                          openScreen(context, const CategoryForm()),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add category'),
+                    ),
+                  ),
+              ]),
+            )
+          else
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             sliver: SliverGrid(
               gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                 maxCrossAxisExtent: 150,
                 mainAxisExtent:
-                    38 + MediaQuery.textScalerOf(context).scale(66),
+                    42 + MediaQuery.textScalerOf(context).scale(72),
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
               ),
               delegate: SliverChildListDelegate([
-                for (final c in categories)
+                for (final (c, m) in mostSpent(items))
                   _Jar(
                     category: c,
-                    month: ledger.month(c.id, i),
+                    month: m,
                     money: state.compact,
-                    paceMark: current ? (daysLeft - 1) / length : null,
                     onTap: () => onOpenCategory(c.id),
                   ),
                 if (current)
@@ -107,7 +136,7 @@ class BudgetScreen extends StatelessWidget {
   }
 }
 
-/// What was spent between dates the user chose. Budgets are for whole months,
+/// What was spent between dates the user chose. Budgets are for whole periods,
 /// so none apply here.
 class _SpentBetween extends StatelessWidget {
   const _SpentBetween(this.onOpenCategory);
@@ -138,7 +167,7 @@ class _SpentBetween extends StatelessWidget {
               Text(
                   categories.isEmpty
                       ? 'Nothing was spent between these dates.'
-                      : 'Spending between the dates you chose. Budgets are for whole months, so they are not shown here.',
+                      : 'Spending between the dates you chose. Budgets are for a whole ${state.unit}, so they are not shown here.',
                   style: TextStyle(color: context.colors.muted)),
               const SizedBox(height: 8),
               for (final c in categories)
@@ -165,12 +194,16 @@ class _Hero extends StatelessWidget {
       {required this.amount,
       required this.caption,
       required this.side,
+      this.balance,
       this.passed});
   final String amount;
   final String caption;
   final String side;
 
-  /// Share of the month that has passed, or null outside the current month.
+  /// What is left or over out of the total budget, if there is one.
+  final String? balance;
+
+  /// Share of the period that has passed, or null outside the current one.
   final double? passed;
 
   @override
@@ -214,6 +247,21 @@ class _Hero extends StatelessWidget {
                 ),
               ]),
             ),
+            if (balance case final balance?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 8, 10),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(balance,
+                        style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: figures)),
+                  ),
+                ),
+              ),
             if (passed case final passed?)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 8, 14),
@@ -242,16 +290,12 @@ class _Jar extends StatelessWidget {
     required this.category,
     required this.month,
     required this.money,
-    required this.paceMark,
     required this.onTap,
   });
 
   final Category category;
   final CategoryMonth month;
   final String Function(int) money;
-
-  /// Share of the month still to come, or null for a finished month.
-  final double? paceMark;
   final VoidCallback onTap;
 
   @override
@@ -298,12 +342,6 @@ class _Jar extends StatelessWidget {
                   color: context.colors.strong(category.color),
                 ),
               ),
-              if (paceMark != null && level > 0)
-                Positioned(
-                  right: 0,
-                  bottom: box.maxHeight * paceMark!,
-                  child: Container(width: 16, height: 4, color: context.colors.ink),
-                ),
               Positioned.fill(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(

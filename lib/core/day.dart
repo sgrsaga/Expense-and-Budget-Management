@@ -52,6 +52,9 @@ int startOnOrBefore(int day, int startDay) {
 int followingStart(int start, int startDay) =>
     nextOccurrence(start + minMonthGap, startDay);
 
+/// The short name of a month from 1 to 12.
+String monthName(int month) => _months[month - 1];
+
 String shortDay(int day) {
   final d = dateOfDay(day);
   return '${d.day} ${_months[d.month - 1]}';
@@ -63,6 +66,13 @@ String longDay(int day) =>
 String dayRange(int first, int last) => '${shortDay(first)} – ${shortDay(last)}';
 
 String fullDay(int day) => '${shortDay(day)} ${dateOfDay(day).year}';
+
+/// Minutes after midnight as 3:30 PM.
+String timeText(int minute) {
+  final hour = minute ~/ 60;
+  return '${(hour + 11) % 12 + 1}:${'${minute % 60}'.padLeft(2, '0')} '
+      '${hour < 12 ? 'AM' : 'PM'}';
+}
 
 /// Written as 2027-01-31.
 String isoDay(int day) => dateOfDay(day).toIso8601String().substring(0, 10);

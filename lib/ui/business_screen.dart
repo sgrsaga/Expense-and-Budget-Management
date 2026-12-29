@@ -34,7 +34,7 @@ class BusinessScreen extends StatelessWidget {
                   color: report.profit < 0 ? context.colors.danger : context.colors.ink)),
         ),
         Text(
-            '${report.profit < 0 ? 'loss' : 'profit'}${state.viewingRange ? '' : ' this month'}'
+            '${report.profit < 0 ? 'loss' : 'profit'}${state.viewingRange ? '' : ' this ${state.unit}'}'
             '${registered ? ', excluding VAT' : ''}',
             style: TextStyle(color: context.colors.muted)),
         const SizedBox(height: 12),
@@ -62,7 +62,7 @@ class BusinessScreen extends StatelessWidget {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => openScreen(context, ExportScreen(first: state.viewFirst, last: state.viewLast)),
         ),
-        SectionTitle(state.viewingRange ? 'Income' : 'Income this month'),
+        SectionTitle(state.viewingRange ? 'Income' : 'Income this ${state.unit}'),
         if (income.isEmpty)
           Text('No income recorded here.',
               style: TextStyle(color: context.colors.muted)),

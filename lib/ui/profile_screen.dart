@@ -1,5 +1,11 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_version.dart';
+import '../core/cycle.dart';
+import '../core/day.dart';
+import '../core/ledger.dart';
 import '../core/models.dart';
 import '../core/money.dart';
 import '../core/vat.dart';
@@ -9,6 +15,7 @@ import 'common.dart';
 import 'export_screen.dart';
 import 'import_screen.dart';
 import 'lock_screens.dart';
+import 'reminders_screen.dart';
 import 'theme.dart';
 import 'theme_screen.dart';
 
@@ -63,6 +70,16 @@ class ProfileSheet extends StatelessWidget {
         ),
         const Divider(),
         ListTile(
+          leading: const Icon(Icons.notifications_none),
+          title: const Text('Reminders'),
+          subtitle: Text(switch (state.reminders.firstOrNull) {
+            (final r, final int day) =>
+              '${r.title}, ${reminderTime(day, r.minute, state.today)}',
+            _ => 'A notification when a bill is due',
+          }),
+          onTap: () => open(const RemindersScreen()),
+        ),
+        ListTile(
           leading: const Icon(Icons.ios_share),
           title: const Text('Reports and export'),
           subtitle: const Text('Every entry, as a spreadsheet or PDF'),
@@ -85,6 +102,12 @@ class ProfileSheet extends StatelessWidget {
           title: const Text('App lock'),
           subtitle: Text(LockScope.of(context).enabled ? 'On' : 'Off'),
           onTap: () => open(const AppLockScreen()),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: Text('Version $appVersion',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.colors.muted)),
         ),
       ]),
     );
@@ -109,6 +132,11 @@ class _ProfileFormState extends State<ProfileForm> {
   bool _vatRegistered = false;
   final _vatRate = TextEditingController(text: rateText(defaultVatRate));
   int _startDay = 1;
+  BudgetPeriod _period = BudgetPeriod.month;
+  int _firstMonth = 1;
+
+  /// The custom dates, set once that period has been chosen.
+  int _customStart = 0, _customDays = 0;
   String? _error;
   bool _saving = false;
 
@@ -122,6 +150,10 @@ class _ProfileFormState extends State<ProfileForm> {
       _currency = p.currency;
       _vatRegistered = p.vatRegistered;
       _vatRate.text = rateText(p.vatRate);
+      _period = p.period;
+      _firstMonth = p.firstMonth;
+      _customStart = p.customStart;
+      if (p.period == BudgetPeriod.custom) _customDays = p.customDays;
     }
   }
 
@@ -141,13 +173,18 @@ class _ProfileFormState extends State<ProfileForm> {
     }
     final typed = _name.text.trim();
     final name = typed.isEmpty ? profileLabel(_kind) : typed;
+    final custom = _period == BudgetPeriod.custom;
     setState(() => _saving = true);
     if (widget.editing) {
       await state.updateProfile(
           name: name,
           currency: _currency,
           vatRegistered: _vatRegistered,
-          vatRate: rate);
+          vatRate: rate,
+          period: _period,
+          firstMonth: _firstMonth,
+          customStart: custom ? _customStart : 0,
+          customDays: custom ? _customDays : 30);
     } else {
       await state.createProfile(
           name: name,
@@ -155,9 +192,151 @@ class _ProfileFormState extends State<ProfileForm> {
           currency: _currency,
           startDay: _startDay,
           vatRegistered: _kind == ProfileKind.business && _vatRegistered,
-          vatRate: rate);
+          vatRate: rate,
+          period: _period,
+          firstMonth: _firstMonth,
+          customStart: custom ? _customStart : 0,
+          customDays: custom ? _customDays : 30);
     }
     if (!widget.firstRun) navigator.pop();
+  }
+
+  /// First and last day of the current period with the settings on screen.
+  (int, int) _dates() {
+    final state = AppScope.read(context);
+    final Ledger dates;
+    if (widget.editing) {
+      dates = state.ledger.datesWith(state.profile.copyWith(
+          period: _period,
+          firstMonth: _firstMonth,
+          customStart: _customStart,
+          customDays: _customDays));
+    } else {
+      final start = startOnOrBefore(state.today, _startDay);
+      dates = Ledger(
+        profile: Profile(
+          id: '',
+          name: '',
+          kind: _kind,
+          currency: _currency,
+          startDay: _startDay,
+          nextStart: nextOccurrence(start, _startDay),
+          period: _period,
+          firstMonth: _firstMonth,
+          customStart: _customStart,
+          customDays: _customDays,
+        ),
+        starts: [start],
+        categories: const [],
+        expenses: const [],
+        today: state.today,
+      );
+    }
+    return (dates.starts.last, dates.nextStart - 1);
+  }
+
+  void _choosePeriod(BudgetPeriod p) {
+    // Custom dates begin as the period that was on screen.
+    final (first, last) = _dates();
+    setState(() {
+      _error = null;
+      if (p == BudgetPeriod.custom && _customDays == 0) {
+        _customStart = first;
+        _customDays = last - first + 1;
+      }
+      _period = p;
+      if (p != BudgetPeriod.custom) {
+        _firstMonth = (_firstMonth - 1) % p.months + 1;
+      }
+    });
+  }
+
+  Future<void> _pickDates() async {
+    final today = AppScope.read(context).today;
+    final (first, last) = _dates();
+    final picked = await pickRange(context, first, last,
+        within: (min(first, today - 731), max(last, today + 1096)));
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (picked.$1 > today || picked.$2 < today) {
+        _error = 'Choose dates that include today.';
+        return;
+      }
+      _error = null;
+      _customStart = picked.$1;
+      _customDays = picked.$2 - picked.$1 + 1;
+    });
+  }
+
+  List<Widget> _periodFields() {
+    final state = AppScope.read(context);
+    final custom = _period == BudgetPeriod.custom;
+    final (first, last) = _dates();
+    final range = dayRangeWithYear(first, last, state.today);
+    final days = '$_customDays ${_customDays == 1 ? 'day' : 'days'}';
+    return [
+      SectionTitle('Set budgets for each',
+          subtitle: custom
+              ? 'After the last day, the next period starts, also with $days.'
+              : 'This ${_period.unit} runs $range.'),
+      Wrap(spacing: 8, children: [
+        for (final p in BudgetPeriod.values)
+          ChoiceChip(
+            label: Text(p == BudgetPeriod.custom ? 'Custom dates' : p.title),
+            selected: _period == p,
+            onSelected: (_) => _choosePeriod(p),
+          ),
+      ]),
+      if (custom) ...[
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          style: outlinedStyle(context),
+          onPressed: _pickDates,
+          icon: const Icon(Icons.date_range),
+          label: Text('$range, $days'),
+        ),
+      ] else if (_period != BudgetPeriod.month) ...[
+        const SizedBox(height: 12),
+        DropdownButtonFormField<int>(
+          key: ValueKey(_period),
+          initialValue: _firstMonth,
+          isExpanded: true,
+          decoration:
+              InputDecoration(labelText: 'A ${_period.unit} starts in'),
+          items: [
+            for (var m = 1; m <= _period.months; m++)
+              DropdownMenuItem(
+                  value: m,
+                  child: Text([
+                    for (var n = m; n <= 12; n += _period.months) monthName(n)
+                  ].join(', '))),
+          ],
+          onChanged: (m) => setState(() => _firstMonth = m!),
+        ),
+      ],
+      if (widget.editing) ?_conversion(state.profile),
+    ];
+  }
+
+  /// Says how budgets change with the length of the period, if it changed.
+  Widget? _conversion(Profile saved) {
+    final from = saved.period.span(saved.customDays);
+    final to = _period.span(_customDays);
+    if (from == to) return null;
+    final base = 100 * max(1, saved.period.months);
+    final about = saved.period == BudgetPeriod.custom ||
+            _period == BudgetPeriod.custom
+        ? 'about '
+        : '';
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Text(
+          'Your budgets are converted: $base a ${saved.period.unit} becomes '
+          '$about${(base * to / from).round()} a '
+          '${saved.period == _period ? 'new ' : ''}${_period.unit}. '
+          'You can change each one in Categories.',
+          style: TextStyle(color: context.colors.muted)),
+    );
   }
 
   @override
@@ -212,6 +391,7 @@ class _ProfileFormState extends State<ProfileForm> {
                     _error = null;
                   }),
         ),
+        ..._periodFields(),
         if (_kind == ProfileKind.business) ...[
           const SizedBox(height: 12),
           SwitchListTile(

@@ -18,7 +18,11 @@ The pictures use made-up entries.
 | ![List of past months with totals](docs/images/months.png) | ![Income, expenses and profit for a shop](docs/images/business.png) | ![Checking a spreadsheet before importing it](docs/images/import.png) | ![Eight themes to choose from](docs/images/themes.png) |
 | Go to any past month or choose your own dates. Each month keeps its own budget. | A business profile adds income, profit, suppliers, customers and optional VAT. | Bring entries from another app as CSV, Excel or ODS, and check them first. | Give each profile its own colours. |
 
-It also has a PIN and fingerprint lock, export to CSV and PDF, and backup and restore.
+Budgets are monthly unless a profile is set to a quarter, half year, year or custom dates. Months
+are always what is stored, and the ledger works out the other periods from them. Categories can
+be shown as jars, bars, a heat map or a pie chart.
+
+It also has reminders for bills and other dates, a PIN and fingerprint lock, export to CSV and PDF, and backup and restore.
 
 ## Where the code is
 
@@ -27,6 +31,7 @@ It also has a PIN and fingerprint lock, export to CSV and PDF, and backup and re
 - `lib/state`: the open profile, saving changes, import, backup, and the PIN and fingerprint lock
 - `lib/ui`: the screens
 - `android/.../MainActivity.kt`: draws the PDF report, saves and opens files, and hides the app in recent apps
+- `android/.../Reminders.kt`: keeps the list of reminders that are due and shows them as notifications
 
 ## Set up
 
@@ -69,12 +74,14 @@ Never uninstall the app to get past a failed update, because that deletes its da
 ## Rules for every change
 
 - **Version:** raise `version` in `pubspec.yaml`, both the name and the number after `+`, for
-  every build you install. Add it to `CHANGELOG.md`.
+  every build you install. Match the name in `lib/core/app_version.dart`, which the app shows,
+  and add it to `CHANGELOG.md`.
 - **Signing key:** builds are signed with the Android debug key of the computer that makes them,
   `~/.android/debug.keystore`. A phone only accepts an update signed with the same key, so back
   the key up and copy it to any other computer you build on. Never commit it. A Google Play
   release needs its own key, and moving to it means a backup, an uninstall and a restore.
-- **Stored names:** category icon names, colour positions and theme keys are in the database, so
+- **Stored names:** category icon names, colour positions, theme keys, and the
+  `BudgetView` and `Repeat` names are in the database, so
   only ever add to them.
 - **Database:** when it changes, raise `_version` in `lib/data/database.dart` and add a step to
   `_upgrade`. Backups from older versions must still restore.

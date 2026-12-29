@@ -2,6 +2,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../core/models.dart';
+import '../core/reminder.dart';
 
 /// SQLite storage on the phone. Every record has a unique ID and a change time,
 /// and deleting only marks a record, so that sync can be added later.
@@ -21,18 +22,47 @@ class AppDatabase {
 
   static const _theme = "theme TEXT NOT NULL DEFAULT '$defaultTheme'";
 
+  static const _period = 'period_months INTEGER NOT NULL DEFAULT 1';
+  static const _firstMonth = 'first_month INTEGER NOT NULL DEFAULT 1';
+  static const _months = 'months INTEGER NOT NULL DEFAULT 1';
+
+  static const _custom = [
+    'custom_start INTEGER NOT NULL DEFAULT 0',
+    'custom_days INTEGER NOT NULL DEFAULT 30',
+    "budget_view TEXT NOT NULL DEFAULT 'jars'",
+  ];
+  static const _meta =
+      'updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0';
+  static const _reminders = 'CREATE TABLE reminders (id TEXT PRIMARY KEY, '
+      'profile_id TEXT NOT NULL REFERENCES profiles(id), title TEXT NOT NULL, '
+      'day INTEGER NOT NULL, minute INTEGER NOT NULL, repeat TEXT NOT NULL, '
+      'note TEXT NOT NULL, $_meta)';
+  static const _days = 'days INTEGER NOT NULL DEFAULT 30';
+
   static Future<void> _upgrade(Database db, int from, int to) async {
     if (from < 2) await db.execute('ALTER TABLE profiles ADD COLUMN $_theme');
+    if (from < 3) {
+      await db.execute('ALTER TABLE profiles ADD COLUMN $_period');
+      await db.execute('ALTER TABLE profiles ADD COLUMN $_firstMonth');
+      await db.execute('ALTER TABLE budget_settings ADD COLUMN $_months');
+    }
+    if (from < 4) {
+      for (final column in _custom) {
+        await db.execute('ALTER TABLE profiles ADD COLUMN $column');
+      }
+      await db.execute('ALTER TABLE budget_settings ADD COLUMN $_days');
+    }
+    if (from < 5) await db.execute(_reminders);
   }
 
   static Future<void> _create(Database db, int version) async {
     const entry = 'amount INTEGER NOT NULL, day INTEGER NOT NULL, note TEXT NOT NULL, '
         'party_id TEXT REFERENCES parties(id), vat_rate INTEGER, vat_amount INTEGER NOT NULL';
-    const meta = 'updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0';
+    const meta = _meta;
     await db.execute('CREATE TABLE profiles (id TEXT PRIMARY KEY, name TEXT NOT NULL, '
         'kind TEXT NOT NULL, currency TEXT NOT NULL, start_day INTEGER NOT NULL, '
         'next_start INTEGER NOT NULL, vat_registered INTEGER NOT NULL, '
-        'vat_rate INTEGER NOT NULL, $_theme, $meta)');
+        'vat_rate INTEGER NOT NULL, $_theme, $_period, $_firstMonth, ${_custom.join(', ')}, $meta)');
     await db.execute('CREATE TABLE parties (id TEXT PRIMARY KEY, '
         'profile_id TEXT NOT NULL REFERENCES profiles(id), kind TEXT NOT NULL, '
         'name TEXT NOT NULL, tin TEXT NOT NULL, $meta)');
@@ -44,12 +74,13 @@ class AppDatabase {
         'removed_from INTEGER, $meta)');
     await db.execute('CREATE TABLE budget_settings (id TEXT PRIMARY KEY, '
         'category_id TEXT NOT NULL REFERENCES categories(id), from_start INTEGER NOT NULL, '
-        'amount INTEGER NOT NULL, carry_over INTEGER NOT NULL, $meta)');
+        'amount INTEGER NOT NULL, carry_over INTEGER NOT NULL, $_months, $_days, $meta)');
     await db.execute('CREATE TABLE expenses (id TEXT PRIMARY KEY, '
         'profile_id TEXT NOT NULL REFERENCES profiles(id), '
         'category_id TEXT NOT NULL REFERENCES categories(id), $entry, $meta)');
     await db.execute('CREATE TABLE income (id TEXT PRIMARY KEY, '
         'profile_id TEXT NOT NULL REFERENCES profiles(id), $entry, $meta)');
+    await db.execute(_reminders);
     await db.execute('CREATE TABLE app_settings (key TEXT PRIMARY KEY, value TEXT)');
     await db.execute('CREATE INDEX expenses_by_day ON expenses (profile_id, day)');
   }
@@ -86,10 +117,10 @@ class AppDatabase {
         await batch.commit(noResult: true);
       });
 
-  static const _version = 2;
+  static const _version = 5;
   static const _tables = [
     'profiles', 'parties', 'months', 'categories', 'budget_settings', //
-    'expenses', 'income',
+    'expenses', 'income', 'reminders',
   ];
 
   /// Every record that isn't deleted, for a backup file. The app lock stays
@@ -121,7 +152,9 @@ class AppDatabase {
         final columns = {
           for (final c in await tx.rawQuery('PRAGMA table_info($t)')) c['name']
         };
-        for (final row in tables[t] as List) {
+        // Backups from before version 5 have no reminders.
+        final rows = t == 'reminders' ? tables[t] ?? const [] : tables[t];
+        for (final row in rows as List) {
           batch.insert(t, {
             for (final MapEntry(:key, :value) in (row as Map).entries)
               if (columns.contains(key)) key as String: value
@@ -188,6 +221,13 @@ class AppDatabase {
             whereArgs: [profileId],
             orderBy: 'name COLLATE NOCASE'))
           Party.fromRow(r)
+      ];
+
+  /// The reminders of every profile.
+  Future<List<Reminder>> reminders() async => [
+        for (final r in await _db.query('reminders',
+            where: 'deleted = 0', orderBy: 'day, minute, rowid'))
+          Reminder.fromRow(r)
       ];
 
   Future<String?> setting(String key) async {

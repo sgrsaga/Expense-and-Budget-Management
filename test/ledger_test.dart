@@ -1,7 +1,9 @@
+import 'package:budget_app/core/cycle.dart';
 import 'package:budget_app/core/day.dart';
 import 'package:budget_app/core/ledger.dart';
 import 'package:budget_app/core/models.dart';
 import 'package:budget_app/core/money.dart';
+import 'package:budget_app/core/reminder.dart';
 import 'package:budget_app/core/vat.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,6 +31,52 @@ void main() {
       expect(r.opened,
           [dayOf(2027, 1, 25), dayOf(2027, 2, 25), dayOf(2027, 3, 25)]);
       expect(r.nextStart, dayOf(2027, 4, 25));
+    });
+  });
+
+  test('reminders repeat on the right days', () {
+    Reminder r(int day, Repeat repeat) => Reminder(
+        id: 'r', profileId: 'p', title: 'Bill', day: day, minute: 600, repeat: repeat);
+    List<String> due(Reminder r, int today, int minute, int until) =>
+        [for (final d in r.daysAfter(today, minute, until)) isoDay(d)];
+    final jan31 = dayOf(2027, 1, 31);
+    expect(due(r(jan31, Repeat.monthly), jan31, 600, dayOf(2027, 5, 1)),
+        ['2027-02-28', '2027-03-31', '2027-04-30']);
+    expect(due(r(jan31, Repeat.weekly), jan31, 599, jan31 + 8),
+        ['2027-01-31', '2027-02-07']);
+    expect(due(r(dayOf(2028, 2, 29), Repeat.yearly), dayOf(2028, 1, 1), 0, dayOf(2032, 12, 31)),
+        ['2028-02-29', '2029-02-28', '2030-02-28', '2031-02-28', '2032-02-29']);
+    expect(r(jan31, Repeat.once).nextDay(jan31, 600), isNull);
+    expect(r(jan31, Repeat.daily).nextDay(jan31, 600), jan31 + 1);
+    expect([timeText(0), timeText(720), timeText(930), timeText(1439)],
+        ['12:00 AM', '12:00 PM', '3:30 PM', '11:59 PM']);
+  });
+
+  group('budget periods', () {
+    test('a moved month start stays in its period', () {
+      const q = Cycle(BudgetPeriod.quarter, 1, 1);
+      final jan = dayOf(2027, 1, 1);
+      expect(q.startOf(dayOf(2027, 3, 1)), jan);
+      expect(q.nextStart(jan, dayOf(2027, 2, 1)), dayOf(2027, 4, 1));
+      expect(q.together(dayOf(2027, 3, 29), dayOf(2027, 4, 1)), isTrue);
+      expect(q.together(dayOf(2027, 4, 9), dayOf(2027, 3, 1)), isFalse);
+    });
+
+    test('a year can start in any month and on any day', () {
+      const y = Cycle(BudgetPeriod.year, 4, 25);
+      expect(y.startOf(dayOf(2027, 1, 25)), dayOf(2026, 4, 25));
+      expect(y.nextStart(dayOf(2027, 1, 25), dayOf(2027, 2, 25)),
+          dayOf(2027, 4, 25));
+      const last = Cycle(BudgetPeriod.halfYear, 1, lastDayOfMonth);
+      expect(last.startOf(dayOf(2027, 6, 30)), dayOf(2027, 1, 31));
+      expect(last.nextStart(dayOf(2027, 6, 30), dayOf(2027, 7, 31)),
+          dayOf(2027, 7, 31));
+    });
+
+    test('monthly periods are the months, even two in one calendar month', () {
+      const m = Cycle(BudgetPeriod.month, 1, 1);
+      expect(m.together(dayOf(2027, 1, 1), dayOf(2027, 1, 1)), isFalse);
+      expect(m.startOf(dayOf(2027, 1, 20)), dayOf(2027, 1, 20));
     });
   });
 
@@ -101,7 +149,8 @@ void main() {
       final m = ledger([setting(jan, 0, carry: true)], [(jan, 700)]);
       expect(m.month('c', 0).isOver, isFalse);
       expect(m.month('c', 1).carried, 0);
-      expect(m.totalRemaining(0), 0);
+      expect(m.totalAvailable(0), 0);
+      expect(m.totalSpent(0), 700);
     });
 
     test('a removed category stays in past months only', () {

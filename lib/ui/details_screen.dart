@@ -32,11 +32,11 @@ class _DetailsScreenState extends State<DetailsScreen> {
     final first = state.viewFirst, last = state.viewLast;
     final all = ledger.expensesBetween(first, last);
     final used = {for (final e in all) e.categoryId};
+    final inPeriod = ledger.categoriesIn(state.viewIndex);
     final categories = [
       for (final c in ledger.categories)
         if (used.contains(c.id) ||
-            !state.viewingRange &&
-                c.visibleIn(ledger.starts[state.viewIndex]))
+            !state.viewingRange && inPeriod.contains(c))
           c
     ];
     final filter =
@@ -91,7 +91,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
                               fontFeatures: figures)),
                       Text(
                           'spent${filter == null ? '' : ' on ${filter.name}'}, '
-                          '${day == null ? state.viewingRange ? 'all $length days' : 'whole month' : longDay(day)}',
+                          '${day == null ? state.viewingRange ? 'all $length days' : 'whole ${state.unit}' : longDay(day)}',
                           style: TextStyle(color: context.colors.muted)),
                     ]),
               ),
@@ -244,7 +244,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
           ? '$n, no budget'
           : m.isOver
               ? '$n, ${state.money(-m.remaining)} over budget'
-              : '$n, ${state.money(m.remaining)} left this month',
+              : '$n, ${state.money(m.remaining)} left this ${state.unit}',
       style: TextStyle(color: m.isOver ? context.colors.danger : context.colors.muted),
     );
   }

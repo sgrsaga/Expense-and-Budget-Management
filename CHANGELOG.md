@@ -1,5 +1,37 @@
 # Changes
 
+## 0.6.0
+
+- Reminders for each profile: a notification at a chosen date and time, once or repeating
+- The pie chart shows every category except the smallest ones that make up 5% or less, with percentages, and icons outside thin slices
+
+## 0.5.1
+
+- Category icons on the slices of the pie chart
+- Jars and bars start with the category that has the most spending, and the heat map with the most used budget
+- The heat map shows what was spent, what is left or over, and the budget
+
+## 0.5.0
+
+- Custom budget dates: any first and last day, followed by periods of the same length
+- The Budget screen can show categories as jars, horizontal or vertical bars, a heat map or a pie chart, chosen for each profile
+
+## 0.4.0
+
+- Budgets for a month, quarter, half year or year, chosen for each profile. Monthly is the default
+- Existing budgets are converted when the period changes, and nothing stored is rewritten
+- The top of the Budget screen shows the total spent, then what is left or over out of the total budget
+
+## 0.3.3
+
+- The app version, at the bottom of the profile menu
+- No description above the jars in the current month
+- No pace mark on the edge of the jars
+
+## 0.3.2
+
+- Slightly taller category jars
+
 ## 0.3.1
 
 - Shorter category jars that lead with the amount spent, then the amount over or left and the budget

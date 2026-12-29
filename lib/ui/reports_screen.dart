@@ -1,5 +1,8 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../core/cycle.dart';
 import '../core/day.dart';
 import '../core/models.dart';
 import '../core/trend.dart';
@@ -32,7 +35,7 @@ class ReportsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = AppScope.of(context), ledger = state.ledger;
+    final state = AppScope.of(context), ledger = state.ledger.byMonth;
     final current = ledger.currentIndex;
     final from = dates.months == null ? 0 : (current - dates.months! + 1).clamp(0, current);
     final (first, last) =
@@ -135,7 +138,7 @@ class ReportsScreen extends StatelessWidget {
                                     fontFeatures: figures)),
                           ]),
                           Text(
-                              '${_percent(total, trend.totalSpent)} of spending'
+                              '${percent(total, trend.totalSpent)} of spending'
                               '${n > 1 ? ', ${state.compact(total ~/ n)} a ${trend.byYear ? 'year' : 'month'}' : ''}',
                               style: TextStyle(color: context.colors.muted)),
                           if (n > 1) ...[
@@ -152,12 +155,6 @@ class ReportsScreen extends StatelessWidget {
       ]),
     );
   }
-}
-
-String _percent(int part, int whole) {
-  if (whole == 0) return '0%';
-  final p = part * 100 / whole;
-  return p < 1 ? 'under 1%' : '${p.round()}%';
 }
 
 class _Total extends StatelessWidget {
@@ -199,7 +196,9 @@ class CategoryReport extends StatelessWidget {
     final c = ledger.category(categoryId);
     final trend = Trend(ledger, first, last), n = trend.periods.length;
     final spent = trend.byCategory[categoryId] ?? List.filled(n, 0);
-    final budget = trend.budgetOf(categoryId);
+    // A longer budget has no line to compare one month with.
+    final monthly = state.profile.period == BudgetPeriod.month;
+    final budget = monthly ? trend.budgetOf(categoryId) : null;
     final total = Trend.sum(spent);
     final unit = trend.byYear ? 'year' : 'month';
     final expenses = [
@@ -217,15 +216,20 @@ class CategoryReport extends StatelessWidget {
       for (final e in notes.entries) if (e.value.$1 > 1) e
     ]..sort((a, b) => b.value.$2 - a.value.$2);
 
-    // Months are counted one by one, also when the chart shows years.
+    // Budget periods are counted one by one, whatever the chart shows. The
+    // first and last can reach beyond the months there are.
+    final months = ledger.byMonth;
+    final from = months.firstDay(0), to = months.lastDay(months.currentIndex);
     var budgeted = 0, over = 0;
-    for (final p in trend.periods) {
-      for (final i in p.months) {
-        final m = ledger.month(categoryId, i);
-        if (m.trackOnly) continue;
-        budgeted++;
-        if (m.isOver) over++;
+    for (var i = 0; i <= ledger.currentIndex; i++) {
+      if (max(ledger.firstDay(i), from) < first ||
+          min(ledger.lastDay(i), to) > last) {
+        continue;
       }
+      final m = ledger.month(categoryId, i);
+      if (m.trackOnly) continue;
+      budgeted++;
+      if (m.isOver) over++;
     }
     var peak = 0;
     for (var i = 1; i < n; i++) {
@@ -255,9 +259,9 @@ class CategoryReport extends StatelessWidget {
           _Fact('Highest $unit',
               '${state.compact(spent[peak])}, ${dayRangeWithYear(trend.periods[peak].first, trend.periods[peak].last, state.today)}'),
         ],
-        _Fact('Share of all spending', _percent(total, trend.totalSpent)),
+        _Fact('Share of all spending', percent(total, trend.totalSpent)),
         if (budgeted > 0)
-          _Fact('Months over budget', '$over of $budgeted'),
+          _Fact('${state.profile.period.title}s over budget', '$over of $budgeted'),
         _Fact('Expenses', '${expenses.length}'),
         if (repeated.isNotEmpty) ...[
           const SectionTitle('Notes used more than once'),

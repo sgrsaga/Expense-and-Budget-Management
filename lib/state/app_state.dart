@@ -3,27 +3,33 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:uuid/uuid.dart';
 
+import '../core/cycle.dart';
 import '../core/day.dart';
 import '../core/ledger.dart';
 import '../core/models.dart';
 import '../core/money.dart';
+import '../core/reminder.dart';
 import '../core/sheet_import.dart';
 import '../core/starter_categories.dart';
 import '../core/vat.dart';
 import '../data/database.dart';
+import 'notifications.dart';
 
 typedef Undo = Future<void> Function();
 
 /// Holds the open profile and the month on screen, and saves every change.
 class AppState extends ChangeNotifier {
-  AppState(this._db, {DateTime Function()? clock})
-      : _clock = clock ?? DateTime.now;
+  AppState(this._db, {DateTime Function()? clock, Notifications? notifications})
+      : _clock = clock ?? DateTime.now,
+        notifications = notifications ?? Notifications();
 
   final AppDatabase _db;
   final DateTime Function() _clock;
+  final Notifications notifications;
   static const _uuid = Uuid();
 
   List<Profile> profiles = [];
+  List<Reminder> _reminders = [];
   Ledger? _ledger;
   int _viewIndex = 0;
   (int, int)? _range;
@@ -31,6 +37,9 @@ class AppState extends ChangeNotifier {
   String newId() => _uuid.v4();
 
   int get today => dayFromDate(_clock());
+
+  /// Minutes after midnight.
+  int get minuteNow => _clock().hour * 60 + _clock().minute;
   bool get hasProfile => _ledger != null;
   Ledger get ledger => _ledger!;
   Profile get profile => ledger.profile;
@@ -39,15 +48,19 @@ class AppState extends ChangeNotifier {
   String compact(int minor) => currency.compact(minor);
 
   int get viewIndex => _viewIndex;
+
+  /// What one budget lasts, as in "this month" or "this quarter".
+  String get unit => profile.period.unit;
   bool get viewingCurrent =>
       _range == null && _viewIndex == ledger.currentIndex;
 
-  /// Whether the user chose their own dates instead of a budget month.
+  /// Whether the user chose their own dates instead of a budget period.
   bool get viewingRange => _range != null;
   int get viewFirst => _range?.$1 ?? ledger.firstDay(_viewIndex);
   int get viewLast => _range?.$2 ?? ledger.lastDay(_viewIndex);
 
-  /// Shows any dates. A whole budget month opens as that month, with its budget.
+  /// Shows any dates. A whole budget period opens as that period, with its
+  /// budget.
   void viewDates(int first, int last) {
     final i = ledger.monthIndexOf(first);
     if (ledger.firstDay(i) == first && ledger.lastDay(i) == last) {
@@ -70,6 +83,7 @@ class AppState extends ChangeNotifier {
       final saved = await _db.setting('active_profile');
       await _open(profiles.any((p) => p.id == saved) ? saved! : profiles.first.id);
     }
+    await _loadReminders();
     notifyListeners();
   }
 
@@ -77,7 +91,8 @@ class AppState extends ChangeNotifier {
   /// to the screen after midnight.
   Future<void> refreshDate() async {
     if (!hasProfile) return;
-    if (profile.nextStart <= today) await _open(profile.id);
+    if (profile.nextStart <= today || ledger.nextStart <= today) await _open(profile.id);
+    await _loadReminders();
     notifyListeners();
   }
 
@@ -109,6 +124,7 @@ class AppState extends ChangeNotifier {
       expenses: await _db.expenses(id),
       income: await _db.income(id),
       parties: await _db.parties(id),
+      today: today,
     );
     if (!keepMonth) _range = null;
     _viewIndex = keepMonth
@@ -134,6 +150,10 @@ class AppState extends ChangeNotifier {
     required int startDay,
     bool vatRegistered = false,
     int vatRate = defaultVatRate,
+    BudgetPeriod period = BudgetPeriod.month,
+    int firstMonth = 1,
+    int customStart = 0,
+    int customDays = 30,
   }) async {
     final start = startOnOrBefore(today, startDay);
     final p = Profile(
@@ -145,6 +165,10 @@ class AppState extends ChangeNotifier {
       nextStart: nextOccurrence(start, startDay),
       vatRegistered: vatRegistered,
       vatRate: vatRate,
+      period: period,
+      firstMonth: firstMonth,
+      customStart: customStart,
+      customDays: customDays,
     );
     final rows = <(String, DbRow)>[
       ('profiles', p.toRow()),
@@ -160,7 +184,12 @@ class AppState extends ChangeNotifier {
         position: i,
         settings: [
           BudgetSetting(
-              id: _uuid.v4(), fromStart: start, amount: 0, carryOver: false)
+              id: _uuid.v4(),
+              fromStart: start,
+              amount: 0,
+              carryOver: false,
+              period: period,
+              days: customDays)
         ],
       );
       rows.add(('categories', c.toRow()));
@@ -178,25 +207,45 @@ class AppState extends ChangeNotifier {
       ledger.categories.any((c) => c.settings.any((s) => s.amount != 0));
 
   Future<void> updateProfile(
-          {required String name,
-          required String currency,
-          bool? vatRegistered,
-          int? vatRate}) =>
-      _write([
-        (
-          'profiles',
-          profile
-              .copyWith(
-                  name: name,
-                  currency: currencyLocked ? null : currency,
-                  vatRegistered: vatRegistered,
-                  vatRate: vatRate)
-              .toRow()
-        )
-      ]);
+      {required String name,
+      required String currency,
+      bool? vatRegistered,
+      int? vatRate,
+      BudgetPeriod? period,
+      int? firstMonth,
+      int? customStart,
+      int? customDays}) async {
+    final before = profile;
+    await _write([
+      (
+        'profiles',
+        before
+            .copyWith(
+                name: name,
+                currency: currencyLocked ? null : currency,
+                vatRegistered: vatRegistered,
+                vatRate: vatRate,
+                period: period,
+                firstMonth: firstMonth,
+                customStart: customStart,
+                customDays: customDays)
+            .toRow()
+      )
+    ]);
+    // The period on screen may no longer exist.
+    if (profile.period != before.period ||
+        profile.firstMonth != before.firstMonth ||
+        profile.customStart != before.customStart ||
+        profile.customDays != before.customDays) {
+      viewMonth(ledger.currentIndex);
+    }
+  }
 
   Future<void> setTheme(String theme) =>
       _write([('profiles', profile.copyWith(theme: theme).toRow())]);
+
+  Future<void> setView(BudgetView view) =>
+      _write([('profiles', profile.copyWith(view: view).toRow())]);
 
   Future<Undo> saveMonthDates(
       {required int startDay, required int nextStart}) async {
@@ -214,7 +263,7 @@ class AppState extends ChangeNotifier {
   // Categories
 
   /// Adds a category, or changes [existing]. A budget applies from the current
-  /// month, and past months keep theirs.
+  /// period, and past ones keep theirs.
   Future<Undo> saveCategory({
     Category? existing,
     required String name,
@@ -223,13 +272,15 @@ class AppState extends ChangeNotifier {
     required int budget,
     required bool carryOver,
   }) async {
-    final start = ledger.starts.last;
+    final start = ledger.changeStart(existing);
     final current = existing?.settings.where((s) => s.fromStart == start).firstOrNull;
     final setting = BudgetSetting(
       id: current?.id ?? _uuid.v4(),
       fromStart: start,
       amount: budget,
       carryOver: carryOver,
+      period: profile.period,
+      days: profile.customDays,
     );
     final c = Category(
       id: existing?.id ?? _uuid.v4(),
@@ -257,9 +308,9 @@ class AppState extends ChangeNotifier {
   bool canRemoveCategory(Category c) =>
       ledger.month(c.id, ledger.currentIndex).spent == 0;
 
-  /// Removes a category from the current month on. Past months keep it.
+  /// Removes a category from the current period on. Past ones keep it.
   Future<Undo> removeCategory(Category c) async {
-    await _write([('categories', c.removedAt(ledger.starts.last).toRow())]);
+    await _write([('categories', c.removedAt(ledger.changeStart()).toRow())]);
     return () => _write([('categories', c.toRow())]);
   }
 
@@ -280,6 +331,81 @@ class AppState extends ChangeNotifier {
       .firstOrNull;
 
   Future<void> saveParty(Party party) => _write([('parties', party.toRow())]);
+
+  // Reminders
+
+  /// The open profile's reminders with the day each is next due, soonest first.
+  /// Those that have passed come last, without a day.
+  List<(Reminder, int?)> get reminders {
+    final now = minuteNow;
+    final list = [
+      for (final r in _reminders)
+        if (r.profileId == profile.id) (r, r.nextDay(today, now))
+    ];
+    int when((Reminder, int?) r) => (r.$2 ?? r.$1.day) * 1440 + r.$1.minute;
+    return [
+      ...list.where((r) => r.$2 != null).toList()
+        ..sort((a, b) => when(a) - when(b)),
+      ...list.where((r) => r.$2 == null).toList()
+        ..sort((a, b) => when(b) - when(a)),
+    ];
+  }
+
+  Future<Undo> saveReminder({
+    Reminder? existing,
+    required String title,
+    required int day,
+    required int minute,
+    required Repeat repeat,
+    required String note,
+  }) async {
+    final r = Reminder(
+      id: existing?.id ?? _uuid.v4(),
+      profileId: profile.id,
+      title: title,
+      day: day,
+      minute: minute,
+      repeat: repeat,
+      note: note,
+    );
+    await _writeReminder(r.toRow());
+    return () =>
+        _writeReminder(existing?.toRow() ?? {...r.toRow(), 'deleted': 1});
+  }
+
+  Future<Undo> deleteReminder(Reminder r) async {
+    await _writeReminder({...r.toRow(), 'deleted': 1});
+    return () => _writeReminder(r.toRow());
+  }
+
+  Future<void> _writeReminder(DbRow row) async {
+    await _db.save([('reminders', row)]);
+    await _loadReminders();
+    notifyListeners();
+  }
+
+  /// Reads every profile's reminders and hands the phone what is due in the
+  /// next two years. Opening the app moves that on.
+  Future<void> _loadReminders() async {
+    _reminders = await _db.reminders();
+    final now = minuteNow, several = profiles.length > 1;
+    await notifications.schedule([
+      for (final r in _reminders)
+        for (final day in r.daysAfter(today, now, today + 731))
+          (
+            id: r.id,
+            title: r.title,
+            text: [
+              '${longDay(day)}, ${timeText(r.minute)}',
+              if (several)
+                ...profiles.where((p) => p.id == r.profileId).map((p) => p.name),
+              if (r.note.isNotEmpty) r.note,
+            ].join(' · '),
+            day: day,
+            minute: r.minute,
+          )
+    ]);
+  }
 
   // Entries. A party created with an entry stays when the entry is undone.
 
@@ -335,7 +461,16 @@ class AppState extends ChangeNotifier {
 
   Future<Undo> _saveEntry(String table, Entry? existing, Entry entry,
       List<(String, DbRow)> partyRows) async {
-    await _write([...partyRows, (table, entry.toRow())]);
+    // A period can start before the first stored month.
+    final months = monthsBefore(
+        firstStart: ledger.monthStarts.first,
+        startDay: profile.startDay,
+        day: entry.day);
+    await _write([
+      for (final s in months) ('months', _monthRow(profile.id, s)),
+      ...partyRows,
+      (table, entry.toRow()),
+    ]);
     if (!viewingRange || entry.day < viewFirst || entry.day > viewLast) {
       viewMonth(ledger.monthIndexOf(entry.day));
     }
@@ -359,8 +494,8 @@ class AppState extends ChangeNotifier {
     final startDay = profile.startDay;
     final oldest = rows.fold(today, (d, r) => r.day < d ? r.day : d);
     final added = monthsBefore(
-        firstStart: ledger.starts.first, startDay: startDay, day: oldest);
-    final starts = [...added, ...ledger.starts];
+        firstStart: ledger.monthStarts.first, startDay: startDay, day: oldest);
+    final starts = [...added, ...ledger.monthStarts];
     int monthOf(int day) => starts.lastWhere((s) => s <= day);
 
     final batch = <(String, DbRow)>[

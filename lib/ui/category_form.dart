@@ -28,14 +28,14 @@ class _CategoryFormState extends State<CategoryForm> {
     final c = widget.category;
     if (c == null) return;
     final state = AppScope.read(context);
-    final setting = c.settingFor(state.ledger.starts.last);
+    final budget = state.ledger.currentBudget(c);
     _name.text = c.name;
-    if (setting.amount > 0) {
-      _budget.text = state.currency.toInput(setting.amount);
+    if (budget > 0) {
+      _budget.text = state.currency.toInput(budget);
     }
     _icon = c.icon;
     _color = c.color;
-    _carryOver = setting.carryOver;
+    _carryOver = state.ledger.currentSetting(c).carryOver;
   }
 
   @override
@@ -74,7 +74,7 @@ class _CategoryFormState extends State<CategoryForm> {
         messenger,
         budget == 0
             ? '$name saved without a budget.'
-            : '$name saved with ${state.money(budget)} a month.',
+            : '$name saved with ${state.money(budget)} a ${state.unit}.',
         undo);
   }
 
@@ -83,11 +83,11 @@ class _CategoryFormState extends State<CategoryForm> {
     final navigator = Navigator.of(context), messenger = ScaffoldMessenger.of(context);
     if (!state.canRemoveCategory(c)) {
       return _fail(
-          '${c.name} has expenses this month. Move or delete them first.');
+          '${c.name} has expenses this ${state.unit}. Move or delete them first.');
     }
     final undo = await state.removeCategory(c);
     navigator.pop();
-    showMessage(messenger, '${c.name} removed. Past months keep it.', undo);
+    showMessage(messenger, '${c.name} removed. Past ${state.unit}s keep it.', undo);
   }
 
   @override
@@ -124,7 +124,7 @@ class _CategoryFormState extends State<CategoryForm> {
                   FilteringTextInputFormatter.allow(RegExp(r'[\d.]'))
                 ],
                 decoration: InputDecoration(
-                    labelText: 'Monthly budget',
+                    labelText: '${state.profile.period.adjective} budget',
                     prefixText: state.currency.symbol,
                     hintText: '0'),
               ),
@@ -134,9 +134,9 @@ class _CategoryFormState extends State<CategoryForm> {
         const SizedBox(height: 12),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Carry over to next month'),
-          subtitle: const Text(
-              'What is left, or overspent, moves into next month. Off means a fresh start.'),
+          title: Text('Carry over to next ${state.unit}'),
+          subtitle: Text(
+              'What is left, or overspent, moves into next ${state.unit}. Off means a fresh start.'),
           value: _carryOver,
           onChanged: (v) => setState(() => _carryOver = v),
         ),

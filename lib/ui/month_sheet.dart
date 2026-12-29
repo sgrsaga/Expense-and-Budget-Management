@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/cycle.dart';
 import '../core/day.dart';
 import 'common.dart';
 import 'month_screen.dart';
+import 'profile_screen.dart';
 
-/// Every budget month with what was spent, and a way to pick other dates.
+/// Every budget period with what was spent, and a way to pick other dates.
 class MonthSheet extends StatelessWidget {
   const MonthSheet({super.key});
 
@@ -16,6 +18,7 @@ class MonthSheet extends StatelessWidget {
       spent[ledger.monthIndexOf(e.day)] += e.amount;
     }
     final last = ledger.currentIndex;
+    final custom = state.profile.period == BudgetPeriod.custom;
     int year(int i) => dateOfDay(ledger.firstDay(i)).year;
 
     return ConstrainedBox(
@@ -43,12 +46,16 @@ class MonthSheet extends StatelessWidget {
               ),
               ListTile(
                 leading: const Icon(Icons.edit_calendar_outlined),
-                title: const Text('Change month dates'),
-                subtitle: const Text('Start day, and the end of this month'),
+                title: Text(custom ? 'Change budget dates' : 'Change month dates'),
+                subtitle: Text(custom
+                    ? 'The first and last day of each budget'
+                    : 'Start day, and the end of this ${state.unit}'),
                 onTap: () => Navigator.of(context)
                   ..pop()
                   ..push(MaterialPageRoute<void>(
-                      builder: (_) => const MonthScreen())),
+                      builder: (_) => custom
+                          ? const ProfileForm(editing: true)
+                          : const MonthScreen())),
               ),
               const Divider(),
             ]);
@@ -71,7 +78,7 @@ class MonthSheet extends StatelessWidget {
                       : Icons.radio_button_off),
                   title: Text(dayRange(ledger.firstDay(i), ledger.lastDay(i))),
                   subtitle: Text(
-                      '${state.compact(spent[i])} spent${i == last ? ', this month' : ''}'),
+                      '${state.compact(spent[i])} spent${i == last ? ', this ${state.unit}' : ''}'),
                   onTap: () {
                     state.viewMonth(i);
                     Navigator.of(context).pop();

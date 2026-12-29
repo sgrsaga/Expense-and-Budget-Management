@@ -12,10 +12,12 @@ class Report {
   Report.all(Ledger ledger)
       : this(ledger, ledger.firstDay(0), ledger.lastDay(ledger.currentIndex));
 
-  Report(this.ledger, this.first, this.last)
-      : income = [for (final e in ledger.income) if (_in(e, first, last)) e],
+  Report(Ledger ledger, this.first, this.last)
+      : ledger = ledger.byMonth,
+        income = [for (final e in ledger.income) if (_in(e, first, last)) e],
         expenses = [for (final e in ledger.expenses) if (_in(e, first, last)) e];
 
+  /// Always month by month, however long the budgets last.
   final Ledger ledger;
   final int first;
   final int last;

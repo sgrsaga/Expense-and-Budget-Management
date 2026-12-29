@@ -105,9 +105,10 @@ class _ExpenseFormState extends State<ExpenseForm> {
     final state = AppScope.of(context), today = state.today;
     final amount = state.currency.parse(_typed) ?? 0;
     final month = state.ledger.monthIndexOf(_day);
+    final inPeriod = state.ledger.categoriesIn(month);
     final categories = [
       for (final c in state.ledger.categories)
-        if (c.visibleIn(state.ledger.starts[month]) || c.id == widget.expense?.categoryId) c
+        if (inPeriod.contains(c) || c.id == widget.expense?.categoryId) c
     ];
     final selected = categories.where((c) => c.id == _categoryId).firstOrNull;
     // Without registration, an old entry keeps the VAT it was saved with.
