@@ -73,6 +73,19 @@ All are in [images](images). The entries in them are made up.
 
 ## Release notes for 1.0.0
 
+At most 500 characters.
+
 ```text
-First release of Budget Cooler: budgets, expenses, charts, reports and bill reminders, all kept on your phone.
+Welcome to Budget Cooler!
+
+• Budgets by month, quarter, half year, year or your own dates
+• Jars, bars, heat map and pie chart views
+• Reports to compare months
+• Bill reminders, once or repeating
+• Separate home and business profiles, with income, profit and VAT
+• Import CSV, Excel or ODS; export CSV or PDF
+• PIN and fingerprint lock
+• Backup and restore
+• 8 colour themes
+• Works offline: no account, no ads
 ```
