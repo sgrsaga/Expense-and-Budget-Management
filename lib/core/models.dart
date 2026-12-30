@@ -1,7 +1,8 @@
 import 'cycle.dart';
 import 'vat.dart';
 
-enum ProfileKind { personal, business }
+/// The names are stored, so never rename one.
+enum ProfileKind { personal, business, investment }
 
 const defaultTheme = 'sunshine';
 
@@ -10,6 +11,67 @@ const defaultTheme = 'sunshine';
 enum BudgetView { jars, bars, columns, heatMap, pie }
 
 typedef DbRow = Map<String, Object?>;
+
+/// What a profile calls its amounts. An investment budget is a target to
+/// reach, so its words differ from those for a limit on spending.
+class Words {
+  const Words._({
+    required this.expense,
+    required this.expenses,
+    required this.title,
+    required this.spent,
+    required this.on,
+    required this.spending,
+    required this.left,
+    required this.leftOf,
+    required this.over,
+    required this.overOf,
+    required this.budget,
+  });
+
+  static const forSpending = Words._(
+    expense: 'expense',
+    expenses: 'expenses',
+    title: 'Expense',
+    spent: 'spent',
+    on: 'on',
+    spending: 'spending',
+    left: 'left',
+    leftOf: 'left of',
+    over: 'over',
+    overOf: 'over the budget of',
+    budget: 'budget',
+  );
+  static const forInvesting = Words._(
+    expense: 'investment',
+    expenses: 'investments',
+    title: 'Investment',
+    spent: 'invested',
+    on: 'in',
+    spending: 'investing',
+    left: 'to go',
+    leftOf: 'to go of',
+    over: 'extra',
+    overOf: 'above the target of',
+    budget: 'target',
+  );
+
+  final String expense;
+  final String expenses;
+  final String title;
+  final String spent;
+
+  /// As in "spent on" and "invested in".
+  final String on;
+  final String spending;
+  final String left;
+  final String leftOf;
+  final String over;
+  final String overOf;
+  final String budget;
+
+  static String capital(String s) => s[0].toUpperCase() + s.substring(1);
+}
 
 /// One budget with its own month dates, categories, expenses and currency.
 class Profile {
@@ -37,6 +99,8 @@ class Profile {
 
   /// Business profiles also have income, suppliers, customers, VAT and reports.
   bool get isBusiness => kind == ProfileKind.business;
+  bool get isInvestment => kind == ProfileKind.investment;
+  Words get words => isInvestment ? Words.forInvesting : Words.forSpending;
 
   /// 1 to 28, or [lastDayOfMonth].
   final int startDay;

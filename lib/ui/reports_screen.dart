@@ -42,7 +42,7 @@ class ReportsScreen extends StatelessWidget {
         dates.custom ?? (ledger.firstDay(from), ledger.lastDay(current));
     final trend = Trend(ledger, first, last);
     final ranked = trend.ranked;
-    final business = state.profile.isBusiness;
+    final business = state.profile.isBusiness, words = state.profile.words;
     final n = trend.periods.length;
 
     Future<void> pick() async {
@@ -85,14 +85,14 @@ class ReportsScreen extends StatelessWidget {
         const SizedBox(height: 12),
         _Total(
           amount: trend.totalSpent,
-          caption: 'spent, ${fullDay(first)} to ${fullDay(last)}'
+          caption: '${words.spent}, ${fullDay(first)} to ${fullDay(last)}'
               '${state.profile.vatRegistered ? ', including VAT' : ''}',
         ),
         if (business)
           Text('${state.money(trend.totalIncome)} income',
               style: TextStyle(color: context.colors.muted)),
         SectionTitle(
-            '${business ? 'Income and spending' : 'Spending'} by ${trend.byYear ? 'year' : 'month'}'),
+            '${business ? 'Income and spending' : Words.capital(words.spending)} by ${trend.byYear ? 'year' : 'month'}'),
         PeriodChart(
             key: ValueKey((first, last)),
             trend: trend,
@@ -101,7 +101,7 @@ class ReportsScreen extends StatelessWidget {
         const SectionTitle('By category',
             subtitle: 'Largest first. Tap one to see it in detail.'),
         if (ranked.isEmpty)
-          Text('Nothing spent between these dates.',
+          Text('Nothing ${words.spent} between these dates.',
               style: TextStyle(color: context.colors.muted)),
         for (final (c, total) in ranked)
           MergeSemantics(
@@ -138,7 +138,7 @@ class ReportsScreen extends StatelessWidget {
                                     fontFeatures: figures)),
                           ]),
                           Text(
-                              '${percent(total, trend.totalSpent)} of spending'
+                              '${percent(total, trend.totalSpent)} of ${words.spending}'
                               '${n > 1 ? ', ${state.compact(total ~/ n)} a ${trend.byYear ? 'year' : 'month'}' : ''}',
                               style: TextStyle(color: context.colors.muted)),
                           if (n > 1) ...[
@@ -193,6 +193,7 @@ class CategoryReport extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context), ledger = state.ledger;
+    final words = state.profile.words;
     final c = ledger.category(categoryId);
     final trend = Trend(ledger, first, last), n = trend.periods.length;
     final spent = trend.byCategory[categoryId] ?? List.filled(n, 0);
@@ -220,7 +221,7 @@ class CategoryReport extends StatelessWidget {
     // first and last can reach beyond the months there are.
     final months = ledger.byMonth;
     final from = months.firstDay(0), to = months.lastDay(months.currentIndex);
-    var budgeted = 0, over = 0;
+    var budgeted = 0, over = 0, reached = 0;
     for (var i = 0; i <= ledger.currentIndex; i++) {
       if (max(ledger.firstDay(i), from) < first ||
           min(ledger.lastDay(i), to) > last) {
@@ -230,6 +231,7 @@ class CategoryReport extends StatelessWidget {
       if (m.trackOnly) continue;
       budgeted++;
       if (m.isOver) over++;
+      if (m.remaining <= 0) reached++;
     }
     var peak = 0;
     for (var i = 1; i < n; i++) {
@@ -243,7 +245,7 @@ class CategoryReport extends StatelessWidget {
           Expanded(
             child: _Total(
                 amount: total,
-                caption: 'spent, ${fullDay(first)} to ${fullDay(last)}'),
+                caption: '${words.spent}, ${fullDay(first)} to ${fullDay(last)}'),
           ),
           CategoryBadge(icon: c.icon, color: c.color, size: 48),
         ]),
@@ -259,16 +261,20 @@ class CategoryReport extends StatelessWidget {
           _Fact('Highest $unit',
               '${state.compact(spent[peak])}, ${dayRangeWithYear(trend.periods[peak].first, trend.periods[peak].last, state.today)}'),
         ],
-        _Fact('Share of all spending', percent(total, trend.totalSpent)),
+        _Fact('Share of all ${words.spending}', percent(total, trend.totalSpent)),
         if (budgeted > 0)
-          _Fact('${state.profile.period.title}s over budget', '$over of $budgeted'),
-        _Fact('Expenses', '${expenses.length}'),
+          state.profile.isInvestment
+              ? _Fact('${state.profile.period.title}s on target',
+                  '$reached of $budgeted')
+              : _Fact('${state.profile.period.title}s over budget',
+                  '$over of $budgeted'),
+        _Fact(Words.capital(words.expenses), '${expenses.length}'),
         if (repeated.isNotEmpty) ...[
           const SectionTitle('Notes used more than once'),
           for (final e in repeated.take(5))
             _Fact('${e.key} (${e.value.$1} times)', state.compact(e.value.$2)),
         ],
-        if (largest.isNotEmpty) const SectionTitle('Largest expenses'),
+        if (largest.isNotEmpty) SectionTitle('Largest ${words.expenses}'),
         for (final Expense e in largest.take(5))
           ListTile(
             contentPadding: EdgeInsets.zero,

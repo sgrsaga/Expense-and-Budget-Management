@@ -6,8 +6,10 @@ import 'categories_screen.dart';
 import 'common.dart';
 import 'details_screen.dart';
 import 'expense_form.dart';
+import 'holding_form.dart';
 import 'income_form.dart';
 import 'period_chart.dart';
+import 'portfolio_screen.dart';
 import 'reports_screen.dart';
 import 'theme.dart';
 
@@ -36,8 +38,9 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final business = AppScope.of(context).profile.isBusiness;
-    final tab = _tab == 4 && !business ? 0 : _tab;
+    final profile = AppScope.of(context).profile;
+    final business = profile.isBusiness, investing = profile.isInvestment;
+    final tab = _tab == 4 && !business && !investing ? 0 : _tab;
     return OpenDetails(
       open: (category) => setState(() {
         _detailsCategory = category;
@@ -57,16 +60,21 @@ class _HomeShellState extends State<HomeShell> {
             dates: _reportDates,
             onDates: (d) => setState(() => _reportDates = d)),
         3 => const CategoriesScreen(),
-        _ => const BusinessScreen(),
+        _ => investing ? const PortfolioScreen() : const BusinessScreen(),
       },
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: context.colors.primary,
         foregroundColor: context.colors.onPrimary,
         onPressed: tab == 4
-            ? () => openScreen(context, const IncomeForm())
+            ? () => openScreen(context,
+                investing ? const HoldingForm() : const IncomeForm())
             : _addExpense,
         icon: const Icon(Icons.add),
-        label: Text(tab == 4 ? 'Income' : 'Expense'),
+        label: Text(tab != 4
+            ? profile.words.title
+            : investing
+                ? 'Record'
+                : 'Income'),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
@@ -81,6 +89,9 @@ class _HomeShellState extends State<HomeShell> {
           if (business)
             const NavigationDestination(
                 icon: Icon(Icons.storefront_outlined), label: 'Business'),
+          if (investing)
+            const NavigationDestination(
+                icon: Icon(Icons.trending_up), label: 'Portfolio'),
         ],
       ),
       ),

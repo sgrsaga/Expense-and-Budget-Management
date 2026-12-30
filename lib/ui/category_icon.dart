@@ -211,6 +211,10 @@ const _materialIcons = <String, (String, IconData)>{
   'cake': ('Cake', Icons.cake_outlined),
   'cookie': ('Snacks', Icons.cookie_outlined),
   'cart': ('Shopping trolley', Icons.shopping_cart_outlined),
+  'gold': ('Gold', Icons.toll_outlined),
+  'fund': ('Fund', Icons.pie_chart_outline),
+  'stocks': ('Stocks', Icons.candlestick_chart_outlined),
+  'property': ('Property', Icons.real_estate_agent_outlined),
 };
 
 /// Every icon a category can have, in the groups shown when choosing one.
@@ -239,7 +243,7 @@ const categoryIconGroups = <String, List<String>>{
   ],
   'Money': [
     'coin', 'cash', 'card', 'bank', 'savings', 'invest', 'insurance', 'percent', //
-    'receipt',
+    'receipt', 'gold', 'fund', 'stocks', 'property',
   ],
   'Work': [
     'shop', 'box', 'people', 'badge', 'horn', 'laptop', 'desk', 'printer', //

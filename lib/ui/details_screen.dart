@@ -90,7 +90,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
                               fontWeight: FontWeight.w800,
                               fontFeatures: figures)),
                       Text(
-                          'spent${filter == null ? '' : ' on ${filter.name}'}, '
+                          '${state.profile.words.spent}${filter == null ? '' : ' ${state.profile.words.on} ${filter.name}'}, '
                           '${day == null ? state.viewingRange ? 'all $length days' : 'whole ${state.unit}' : longDay(day)}',
                           style: TextStyle(color: context.colors.muted)),
                     ]),
@@ -138,7 +138,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
           if (shown.isEmpty)
             Padding(
               padding: EdgeInsets.all(16),
-              child: Text('Nothing spent here.',
+              child: Text('Nothing ${state.profile.words.spent} here.',
                   style: TextStyle(fontSize: 16, color: context.colors.muted)),
             ),
         ]),
@@ -234,18 +234,21 @@ class _DetailsScreenState extends State<DetailsScreen> {
 
   Widget _balance(Category c, int count) {
     final state = AppScope.of(context);
-    final n = '$count ${count == 1 ? 'expense' : 'expenses'}';
+    final words = state.profile.words;
+    final n = '$count ${count == 1 ? words.expense : words.expenses}';
     if (state.viewingRange) {
       return Text(n, style: TextStyle(color: context.colors.muted));
     }
     final m = state.ledger.month(c.id, state.viewIndex);
     return Text(
       m.trackOnly
-          ? '$n, no budget'
+          ? '$n, no ${words.budget}'
           : m.isOver
-              ? '$n, ${state.money(-m.remaining)} over budget'
-              : '$n, ${state.money(m.remaining)} left this ${state.unit}',
-      style: TextStyle(color: m.isOver ? context.colors.danger : context.colors.muted),
+              ? state.profile.isInvestment
+                  ? '$n, ${state.money(-m.remaining)} above target'
+                  : '$n, ${state.money(-m.remaining)} over budget'
+              : '$n, ${state.money(m.remaining)} ${words.left} this ${state.unit}',
+      style: TextStyle(color: m.isOver && !state.profile.isInvestment ? context.colors.danger : context.colors.muted),
     );
   }
 }

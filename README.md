@@ -18,6 +18,9 @@ The pictures use made-up entries.
 | ![List of past months with totals](docs/images/months.png) | ![Income, expenses and profit for a shop](docs/images/business.png) | ![Checking a spreadsheet before importing it](docs/images/import.png) | ![Eight themes to choose from](docs/images/themes.png) |
 | Go to any past month or choose your own dates. Each month keeps its own budget. | A business profile adds income, profit, suppliers, customers and optional VAT. | Bring entries from another app as CSV, Excel or ODS, and check them first. | Give each profile its own colours. |
 
+An investment profile treats budgets as targets, and its Portfolio tab compares what was put in
+with what it is worth now. Values are typed in, because the app has no internet access.
+
 Budgets are monthly unless a profile is set to a quarter, half year, year or custom dates. Months
 are always what is stored, and the ledger works out the other periods from them. Categories can
 be shown as jars, bars, a heat map or a pie chart.
@@ -95,7 +98,7 @@ restore it in the new one. Keep the old app until you have checked the entries.
   update signed with the same key, so moving from a USB copy to the Google Play one means a
   backup, an uninstall and a restore.
 - **Stored names:** category icon names, colour positions, theme keys, and the
-  `BudgetView` and `Repeat` names are in the database, so
+  `BudgetView`, `Repeat`, `ProfileKind` and `HoldingKind` names are in the database, so
   only ever add to them.
 - **Database:** when it changes, raise `_version` in `lib/data/database.dart` and add a step to
   `_upgrade`. Backups from older versions must still restore.

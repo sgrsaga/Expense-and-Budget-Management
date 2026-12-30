@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../core/day.dart';
+import '../core/models.dart';
 import '../core/report.dart';
 import 'common.dart';
 import 'files.dart';
@@ -96,6 +97,7 @@ class _ExportScreenState extends State<ExportScreen> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context), ledger = state.ledger;
     final business = state.profile.isBusiness;
+    final words = state.profile.words, all = Words.capital(words.expenses);
     final report = Report(ledger, _first, _last), months = report.months;
     final current = ledger.currentIndex;
     final from = ledger.firstDay(0), to = ledger.lastDay(current);
@@ -138,7 +140,7 @@ class _ExportScreenState extends State<ExportScreen> {
                   color: business && report.profit < 0 ? context.colors.danger : context.colors.ink)),
         ),
         Text(
-            '${!business ? 'spent' : report.profit < 0 ? 'loss' : 'profit'}$suffix, '
+            '${!business ? words.spent : report.profit < 0 ? 'loss' : 'profit'}$suffix, '
             'from ${report.count} ${report.count == 1 ? 'entry' : 'entries'}',
             style: TextStyle(color: context.colors.muted)),
         const SectionTitle('Every entry, as a spreadsheet',
@@ -154,7 +156,7 @@ class _ExportScreenState extends State<ExportScreen> {
             child: Text(_error!, style: TextStyle(color: context.colors.danger)),
           ),
         if (report.expenses.isNotEmpty) ...[
-          SectionTitle('Expenses by category$suffix'),
+          SectionTitle('$all by category$suffix'),
           _Bars(report.expensesByCategory),
         ],
         if (report.income.isNotEmpty) ...[
@@ -162,7 +164,7 @@ class _ExportScreenState extends State<ExportScreen> {
           _Bars(report.incomeBySource),
         ],
         if (months.length > 1) ...[
-          SectionTitle('Expenses by month$suffix'),
+          SectionTitle('$all by month$suffix'),
           _Bars([for (final m in months) (m.name, m.expenses)]),
           if (business) ...[
             SectionTitle('Profit by month$suffix'),

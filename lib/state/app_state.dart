@@ -8,6 +8,7 @@ import '../core/day.dart';
 import '../core/ledger.dart';
 import '../core/models.dart';
 import '../core/money.dart';
+import '../core/portfolio.dart';
 import '../core/reminder.dart';
 import '../core/sheet_import.dart';
 import '../core/starter_categories.dart';
@@ -124,6 +125,7 @@ class AppState extends ChangeNotifier {
       expenses: await _db.expenses(id),
       income: await _db.income(id),
       parties: await _db.parties(id),
+      holdings: await _db.holdings(id),
       today: today,
     );
     if (!keepMonth) _range = null;
@@ -204,6 +206,7 @@ class AppState extends ChangeNotifier {
   bool get currencyLocked =>
       ledger.expenses.isNotEmpty ||
       ledger.income.isNotEmpty ||
+      ledger.holdings.isNotEmpty ||
       ledger.categories.any((c) => c.settings.any((s) => s.amount != 0));
 
   Future<void> updateProfile(
@@ -484,6 +487,58 @@ class AppState extends ChangeNotifier {
     return () => _write([(table, e.toRow())]);
   }
 
+  // Investments
+
+  late Portfolio _portfolio;
+  Ledger? _portfolioOf;
+
+  /// Worked out again only when the books have changed.
+  Portfolio get portfolio {
+    if (_portfolioOf != ledger) {
+      _portfolio = Portfolio(ledger);
+      _portfolioOf = ledger;
+    }
+    return _portfolio;
+  }
+
+  Future<Undo> saveHolding({
+    HoldingRecord? existing,
+    required String categoryId,
+    required HoldingKind kind,
+    required int amount,
+    required int day,
+    required String note,
+  }) async {
+    // A changed value is a new look at what the investment is worth.
+    final same = existing != null &&
+        existing.kind == kind &&
+        existing.categoryId == categoryId &&
+        existing.amount == amount &&
+        existing.day == day;
+    final r = HoldingRecord(
+      id: existing?.id ?? _uuid.v4(),
+      profileId: profile.id,
+      categoryId: categoryId,
+      kind: kind,
+      amount: amount,
+      day: day,
+      counted: same
+          ? existing.counted
+          : kind == HoldingKind.value
+              ? Portfolio.flow(ledger, categoryId, (d) => d == day)
+              : 0,
+      note: note,
+    );
+    await _write([('holdings', r.toRow())]);
+    return () => _write(
+        [('holdings', existing?.toRow() ?? {...r.toRow(), 'deleted': 1})]);
+  }
+
+  Future<Undo> deleteHolding(HoldingRecord r) async {
+    await _write([('holdings', {...r.toRow(), 'deleted': 1})]);
+    return () => _write([('holdings', r.toRow())]);
+  }
+
   // Import
 
   /// Adds [rows] from another app. [targets] names an existing category for a
@@ -607,7 +662,8 @@ class AppState extends ChangeNotifier {
           for (final p in tables['profiles'] as List) (p as Map)['name'] as String
         ],
         entries: (tables['expenses'] as List).length +
-            (tables['income'] as List).length,
+            (tables['income'] as List).length +
+            (tables['holdings'] as List? ?? const []).length,
       );
       if (file.profiles.isEmpty) throw const FormatException();
       return file;

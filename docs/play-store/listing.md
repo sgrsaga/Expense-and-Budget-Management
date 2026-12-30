@@ -27,7 +27,7 @@ SEE WHAT IS LEFT
 BUDGET YOUR WAY
 • Budget by month, quarter, half year, year or your own dates
 • Start the month on your payday
-• Keep separate profiles, such as home and business, each with its own currency and theme
+• Keep separate profiles, such as home, business and investments, each with its own currency and theme
 
 UNDERSTAND YOUR SPENDING
 • Compare months and see where the money goes
@@ -42,6 +42,11 @@ FOR SMALL BUSINESSES
 • Record income and expenses, and see your profit
 • Keep track of suppliers and customers
 • Optional VAT on each entry
+
+FOR YOUR INVESTMENTS
+• Set targets for fixed deposits, gold, unit trusts, stocks and more
+• Enter what they are worth, and see your gain or loss
+• Record interest, dividends and sales
 
 PRIVATE BY DESIGN
 • Works fully offline
@@ -71,18 +76,20 @@ All are in [images](images). The entries in them are made up.
 | Phone screenshot 7 | `7-night.png` | Category jars in the dark theme |
 | Phone screenshot 8 | `8-themes.png` | Eight colour themes to choose from |
 
-## Release notes for 1.0.0
+## Release notes for 1.1.0
 
-At most 500 characters.
+At most 500 characters. These are for the first release on Google Play.
 
 ```text
 Welcome to Budget Cooler!
 
 • Budgets by month, quarter, half year, year or your own dates
 • Jars, bars, heat map and pie chart views
+• Home, business and investment profiles
+• Investment targets, with gain or loss for gold, stocks, deposits and more
 • Reports to compare months
-• Bill reminders, once or repeating
-• Separate home and business profiles, with income, profit and VAT
+• Bill reminders
+• Income, profit and VAT for business
 • Import CSV, Excel or ODS; export CSV or PDF
 • PIN and fingerprint lock
 • Backup and restore

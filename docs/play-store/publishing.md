@@ -1,6 +1,6 @@
 # Publishing on Google Play
 
-Play Console's wording and menu order can change. The answers below fit version 1.0.0. Check them
+Play Console's wording and menu order can change. The answers below fit version 1.1.0. Check them
 again if the app ever gains internet access, ads, accounts or payments.
 
 ## 1. Before you start

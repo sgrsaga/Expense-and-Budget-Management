@@ -59,7 +59,7 @@ class _CategoryFormState extends State<CategoryForm> {
     }
     final budget =
         _budget.text.trim().isEmpty ? 0 : state.currency.parse(_budget.text);
-    if (budget == null) return _fail('Enter the budget as a number, such as 250.');
+    if (budget == null) return _fail('Enter the ${state.profile.words.budget} as a number, such as 250.');
     setState(() => _saving = true);
     final undo = await state.saveCategory(
       existing: widget.category,
@@ -73,7 +73,7 @@ class _CategoryFormState extends State<CategoryForm> {
     showMessage(
         messenger,
         budget == 0
-            ? '$name saved without a budget.'
+            ? '$name saved without a ${state.profile.words.budget}.'
             : '$name saved with ${state.money(budget)} a ${state.unit}.',
         undo);
   }
@@ -83,7 +83,7 @@ class _CategoryFormState extends State<CategoryForm> {
     final navigator = Navigator.of(context), messenger = ScaffoldMessenger.of(context);
     if (!state.canRemoveCategory(c)) {
       return _fail(
-          '${c.name} has expenses this ${state.unit}. Move or delete them first.');
+          '${c.name} has ${state.profile.words.expenses} this ${state.unit}. Move or delete them first.');
     }
     final undo = await state.removeCategory(c);
     navigator.pop();
@@ -124,7 +124,7 @@ class _CategoryFormState extends State<CategoryForm> {
                   FilteringTextInputFormatter.allow(RegExp(r'[\d.]'))
                 ],
                 decoration: InputDecoration(
-                    labelText: '${state.profile.period.adjective} budget',
+                    labelText: '${state.profile.period.adjective} ${state.profile.words.budget}',
                     prefixText: state.currency.symbol,
                     hintText: '0'),
               ),
@@ -136,7 +136,7 @@ class _CategoryFormState extends State<CategoryForm> {
           contentPadding: EdgeInsets.zero,
           title: Text('Carry over to next ${state.unit}'),
           subtitle: Text(
-              'What is left, or overspent, moves into next ${state.unit}. Off means a fresh start.'),
+              '${state.profile.isInvestment ? 'What you miss, or put in extra,' : 'What is left, or overspent,'} moves into next ${state.unit}. Off means a fresh start.'),
           value: _carryOver,
           onChanged: (v) => setState(() => _carryOver = v),
         ),

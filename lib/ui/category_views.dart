@@ -103,11 +103,17 @@ List<CategoryFigures> _mostUsed(List<CategoryFigures> items) => [
 
 /// Such as "Rs 400 left of Rs 1,000".
 String _balance(BuildContext context, CategoryMonth m) {
-  final money = AppScope.of(context).compact;
+  final state = AppScope.of(context), money = state.compact;
+  final words = state.profile.words;
   return m.trackOnly
-      ? 'no budget'
-      : '${money(m.remaining.abs())} ${m.isOver ? 'over the budget of' : 'left of'} ${money(m.available)}';
+      ? 'no ${words.budget}'
+      : '${money(m.remaining.abs())} ${m.isOver ? words.overOf : words.leftOf} ${money(m.available)}';
 }
+
+/// Whether to warn about a category. Putting more than planned into an
+/// investment is no reason to.
+bool _bad(BuildContext context, CategoryMonth m) =>
+    m.isOver && !AppScope.of(context).profile.isInvestment;
 
 /// One tap target that is read out as a single sentence.
 class _Target extends StatelessWidget {
@@ -119,11 +125,12 @@ class _Target extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (c, m) = item;
+    final words = AppScope.of(context).profile.words;
     return Semantics(
       button: true,
       excludeSemantics: true,
-      label: '${c.name}, ${AppScope.of(context).compact(m.spent)} spent, '
-          '${_balance(context, m)}. See expenses',
+      label: '${c.name}, ${AppScope.of(context).compact(m.spent)} ${words.spent}, '
+          '${_balance(context, m)}. See ${words.expenses}',
       onTap: () => onOpen(c.id),
       child: InkWell(
           borderRadius: BorderRadius.circular(8),
@@ -181,7 +188,7 @@ class _Bars extends StatelessWidget {
                             child: FractionallySizedBox(
                               widthFactor: min(1, _used(item.$2)),
                               child: Container(
-                                  color: item.$2.isOver
+                                  color: _bad(context, item.$2)
                                       ? colors.overBorder
                                       : colors.chart),
                             ),
@@ -192,7 +199,7 @@ class _Bars extends StatelessWidget {
                       Text(_balance(context, item.$2),
                           style: TextStyle(
                               fontSize: 13,
-                              color: item.$2.isOver
+                              color: _bad(context, item.$2)
                                   ? colors.danger
                                   : colors.muted,
                               fontFeatures: figures)),
@@ -227,7 +234,8 @@ class _Columns extends StatelessWidget {
     double size(int amount) =>
         amount <= 0 ? 0 : max(3, amount / top * _height);
     final small = TextStyle(fontSize: 12, color: colors.ink, fontFeatures: figures);
-    final over = items.any((i) => i.$2.isOver);
+    final over = items.any((i) => _bad(context, i.$2));
+    final words = AppScope.of(context).profile.words;
     Widget key(Color color, String text, {double height = 12}) =>
         Row(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 14, height: height, color: color),
@@ -237,9 +245,9 @@ class _Columns extends StatelessWidget {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Wrap(spacing: 16, runSpacing: 4, children: [
-        key(colors.chart, 'Spent'),
+        key(colors.chart, Words.capital(words.spent)),
         if (over) key(colors.overBorder, 'Spent, over budget'),
-        key(colors.ink, 'Budget', height: 3),
+        key(colors.ink, Words.capital(words.budget), height: 3),
       ]),
       const SizedBox(height: 12),
       LayoutBuilder(builder: (context, box) {
@@ -281,7 +289,7 @@ class _Columns extends StatelessWidget {
                                     width: 24,
                                     height: size(item.$2.spent),
                                     decoration: BoxDecoration(
-                                      color: item.$2.isOver
+                                      color: _bad(context, item.$2)
                                           ? colors.overBorder
                                           : colors.chart,
                                       borderRadius: const BorderRadius.vertical(
@@ -348,6 +356,7 @@ class _HeatMap extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors, money = AppScope.of(context).compact;
     final small = TextStyle(fontSize: 13, color: colors.muted);
+    final profile = AppScope.of(context).profile;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Text('0%', style: small),
@@ -363,7 +372,11 @@ class _HeatMap extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Flexible(child: Text('100% of budget used', style: small)),
+        Flexible(child: Text(
+                profile.isInvestment
+                    ? '100% of target reached'
+                    : '100% of budget used',
+                style: small)),
       ]),
       const SizedBox(height: 12),
       GridView(
@@ -376,12 +389,16 @@ class _HeatMap extends StatelessWidget {
           crossAxisSpacing: 3,
           mainAxisSpacing: 3,
         ),
-        children: [for (final item in items) _tile(colors, money, item)],
+        children: [
+          for (final item in items)
+            _tile(colors, money, item, profile.words, _bad(context, item.$2))
+        ],
       ),
     ]);
   }
 
-  Widget _tile(AppColors colors, String Function(int) money, CategoryFigures item) {
+  Widget _tile(AppColors colors, String Function(int) money,
+      CategoryFigures item, Words words, bool bad) {
     final (c, m) = item;
     final fill = m.trackOnly ? colors.surface : _shade(colors, _used(m));
     final text = textOn(colors, fill);
@@ -390,7 +407,7 @@ class _HeatMap extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
-        side: m.isOver
+        side: bad
             ? BorderSide(color: colors.overBorder, width: 4)
             : BorderSide.none,
       ),
@@ -413,7 +430,7 @@ class _HeatMap extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: Text(
                         m.trackOnly
-                            ? 'no budget'
+                            ? 'no ${words.budget}'
                             : m.available <= 0
                                 ? m.isOver
                                     ? 'over'
@@ -427,10 +444,10 @@ class _HeatMap extends StatelessWidget {
                   Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _line('${money(m.spent)} spent'),
+                        _line('${money(m.spent)} ${words.spent}'),
                         if (!m.trackOnly) ...[
                           _line(
-                              '${money(m.remaining.abs())} ${m.isOver ? 'over' : 'left'}',
+                              '${money(m.remaining.abs())} ${m.isOver ? words.over : words.left}',
                               weight: FontWeight.w800),
                           _line('of ${money(m.available)}'),
                         ],
@@ -505,6 +522,8 @@ class _Pie extends StatelessWidget {
         CategoryIcon(item.$1.icon, size: icon, color: colors.ink),
         if (withPercent)
           Text(percent(item.$2.spent, total),
+              softWrap: false,
+              overflow: TextOverflow.visible,
               textScaler: TextScaler.noScaling,
               style: TextStyle(
                   fontSize: 12,
@@ -550,6 +569,7 @@ class _Pie extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors, money = AppScope.of(context).compact;
     final total = items.fold(0, (t, i) => t + i.$2.spent);
+    final words = AppScope.of(context).profile.words;
     final spent = [for (final i in items) if (i.$2.spent > 0) i];
     final others = _others(spent, total);
     final shown = spent.take(spent.length - others).toList();
@@ -560,7 +580,7 @@ class _Pie extends StatelessWidget {
       if (total == 0)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 24),
-          child: Text('Nothing spent yet, so there is no chart to show.',
+          child: Text('Nothing ${words.spent} yet, so there is no chart to show.',
               style: TextStyle(color: colors.muted)),
         )
       else
@@ -588,7 +608,7 @@ class _Pie extends StatelessWidget {
                                 fontWeight: FontWeight.w800,
                                 fontFeatures: figures)),
                       ),
-                      Text('spent', style: TextStyle(color: colors.muted)),
+                      Text(words.spent, style: TextStyle(color: colors.muted)),
                     ]),
                   ),
                 ]),
@@ -631,7 +651,7 @@ class _Pie extends StatelessWidget {
                       Text(_balance(context, item.$2),
                           style: TextStyle(
                               fontSize: 13,
-                              color: item.$2.isOver
+                              color: _bad(context, item.$2)
                                   ? colors.danger
                                   : colors.muted,
                               fontFeatures: figures)),

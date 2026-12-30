@@ -18,7 +18,7 @@ class CategoriesScreen extends StatelessWidget {
         const Text('Categories',
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
         Text(
-            '${state.money(total)} budgeted a ${state.unit} across ${categories.length} '
+            '${state.money(total)} ${state.profile.isInvestment ? 'to invest' : 'budgeted'} a ${state.unit} across ${categories.length} '
             '${categories.length == 1 ? 'category' : 'categories'}',
             style: TextStyle(color: context.colors.muted)),
         const SizedBox(height: 8),
@@ -33,7 +33,7 @@ class CategoriesScreen extends StatelessWidget {
                 : 'Starts fresh each ${state.unit}'),
             trailing: Text(
               ledger.currentBudget(c) == 0
-                  ? 'Set budget'
+                  ? 'Set ${state.profile.words.budget}'
                   : state.compact(ledger.currentBudget(c)),
               style: const TextStyle(
                   fontSize: 16, fontWeight: FontWeight.w700, fontFeatures: figures),

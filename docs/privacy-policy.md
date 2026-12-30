@@ -11,6 +11,7 @@ app has no account, no ads, no analytics and no internet permission.
 ## What the app stores on your phone
 
 - Your budgets, categories, expenses, income, notes, reminders and settings
+- Your investments and what you say they are worth, if you use an investment profile
 - Names and tax numbers of suppliers and customers, if you enter them
 - If you turn on the app lock, a scrambled (hashed) form of your PIN, never the PIN itself
 

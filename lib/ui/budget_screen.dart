@@ -25,30 +25,34 @@ class BudgetScreen extends StatelessWidget {
     final last = ledger.lastDay(i), length = last - ledger.firstDay(i) + 1;
     final daysLeft = (last - state.today + 1).clamp(1, length);
     final current = state.viewingCurrent;
+    final words = state.profile.words, investing = state.profile.isInvestment;
 
     final pace = !current
         ? '${state.profile.period.title} finished'
         : '$daysLeft ${daysLeft == 1 ? 'day' : 'days'} to go'
-            '${!anyBudget ? '' : left > 0 ? '\nabout ${state.compact(left ~/ daysLeft)} a day' : '\nnothing left to spend'}';
+            '${!anyBudget ? '' : investing ? left > 0 ? '' : '\ntarget reached' : left > 0 ? '\nabout ${state.compact(left ~/ daysLeft)} a day' : '\nnothing left to spend'}';
 
     final items = [for (final c in categories) (c, ledger.month(c.id, i))];
     final view = state.profile.view, jars = view == BudgetView.jars;
     final note = current
         ? anyBudget
             ? null
-            : 'Open Categories and give each one a budget to '
-                'see what is left here.'
+            : investing
+                ? 'Open Categories and give each one a target to '
+                    'see how close you are here.'
+                : 'Open Categories and give each one a budget to '
+                    'see what is left here.'
         : anyBudget
-            ? 'This ${state.unit} has ended.${jars ? ' Jars show what you spent, and are filled to what was left.' : ''}'
-            : 'This ${state.unit} has ended. It had no budgets, so this is what was spent.';
+            ? 'This ${state.unit} has ended.${!jars ? '' : investing ? ' Jars fill up to the target.' : ' Jars show what you spent, and are filled to what was left.'}'
+            : 'This ${state.unit} has ended. It had no ${words.budget}s, so this is what was ${words.spent}.';
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Hero(
         amount: state.compact(total),
-        caption: 'spent',
+        caption: words.spent,
         balance: anyBudget
             ? '${state.compact(left.abs())} '
-                '${left < 0 ? 'over the budget of' : 'left of'} ${state.compact(available)}'
+                '${left < 0 ? words.overOf : words.leftOf} ${state.compact(available)}'
             : null,
         side: pace,
         passed: current ? 1 - daysLeft / length : null,
@@ -107,6 +111,8 @@ class BudgetScreen extends StatelessWidget {
                     category: c,
                     month: m,
                     money: state.compact,
+                    words: words,
+                    fills: investing,
                     onTap: () => onOpenCategory(c.id),
                   ),
                 if (current)
@@ -146,6 +152,7 @@ class _SpentBetween extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context), ledger = state.ledger;
     final first = state.viewFirst, last = state.viewLast;
+    final words = state.profile.words;
     final spent = <String, int>{};
     for (final e in ledger.expensesBetween(first, last)) {
       spent.update(e.categoryId, (t) => t + e.amount, ifAbsent: () => e.amount);
@@ -157,7 +164,7 @@ class _SpentBetween extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Hero(
         amount: state.compact(spent.values.fold(0, (t, a) => t + a)),
-        caption: 'spent',
+        caption: words.spent,
         side: days == 1 ? '1 day' : '$days days',
       ),
       Expanded(
@@ -166,8 +173,8 @@ class _SpentBetween extends StatelessWidget {
             children: [
               Text(
                   categories.isEmpty
-                      ? 'Nothing was spent between these dates.'
-                      : 'Spending between the dates you chose. Budgets are for a whole ${state.unit}, so they are not shown here.',
+                      ? 'Nothing was ${words.spent} between these dates.'
+                      : '${Words.capital(words.spending)} between the dates you chose. ${Words.capital(words.budget)}s are for a whole ${state.unit}, so they are not shown here.',
                   style: TextStyle(color: context.colors.muted)),
               const SizedBox(height: 8),
               for (final c in categories)
@@ -290,9 +297,15 @@ class _Jar extends StatelessWidget {
     required this.category,
     required this.month,
     required this.money,
+    required this.words,
+    required this.fills,
     required this.onTap,
   });
 
+  final Words words;
+
+  /// Whether the jar fills up to a target, instead of emptying.
+  final bool fills;
   final Category category;
   final CategoryMonth month;
   final String Function(int) money;
@@ -300,20 +313,21 @@ class _Jar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final over = month.isOver, track = month.trackOnly;
+    final over = month.isOver && !fills, track = month.trackOnly;
     final colors = context.colors;
     final spent = money(month.spent);
     final balance = track
-        ? 'no budget'
-        : '${money(month.remaining.abs())} ${over ? 'over' : 'left'}';
+        ? 'no ${words.budget}'
+        : '${money(month.remaining.abs())} ${month.isOver ? words.over : words.left}';
     final budget = track ? '' : 'of ${money(month.available)}';
     final level = track || month.available <= 0
         ? 0.0
-        : (month.remaining / month.available).clamp(0.0, 1.0);
+        : ((fills ? month.spent : month.remaining) / month.available)
+            .clamp(0.0, 1.0);
 
     return Semantics(
       button: true,
-      label: '${category.name}, $spent spent, ${'$balance $budget'.trim()}. See expenses',
+      label: '${category.name}, $spent ${words.spent}, ${'$balance $budget'.trim()}. See ${words.expenses}',
       excludeSemantics: true,
       onTap: onTap,
       child: Material(

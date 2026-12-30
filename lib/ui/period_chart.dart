@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/day.dart';
+import '../core/models.dart';
 import '../core/trend.dart';
 import 'common.dart';
 import 'theme.dart';
@@ -73,8 +74,9 @@ class _PeriodChartState extends State<PeriodChart> {
           padding: const EdgeInsets.only(bottom: 10),
           child: Wrap(spacing: 16, children: [
             if (income != null) _Key(colors.income, 'Income'),
-            _Key(barColor, 'Spent'),
-            if (budget != null) _Key(colors.ink, 'Budget', line: true),
+            _Key(barColor, Words.capital(state.profile.words.spent)),
+            if (budget != null) _Key(colors.ink, Words.capital(state.profile.words.budget),
+                  line: true),
           ]),
         ),
       LayoutBuilder(builder: (context, box) {
@@ -202,9 +204,9 @@ class _PeriodChartState extends State<PeriodChart> {
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                     if (income != null)
                       Text('${state.compact(income[picked])} income'),
-                    Text('${state.compact(spent)} spent'
+                    Text('${state.compact(spent)} ${state.profile.words.spent}'
                         '${b == null ? '' : ' of ${state.compact(b)}'}'),
-                    if (b != null && spent > b)
+                    if (b != null && spent > b && !state.profile.isInvestment)
                       Text('${state.compact(spent - b)} over budget',
                           style: TextStyle(
                               color: colors.danger,
@@ -230,8 +232,8 @@ class _PeriodChartState extends State<PeriodChart> {
     return [
       '${fullDay(p.first)} to ${fullDay(p.last)}',
       if (widget.income case final income?) '${state.compact(income[i])} income',
-      '${state.compact(widget.spent[i])} spent',
-      if (b != null) 'budget ${state.compact(b)}',
+      '${state.compact(widget.spent[i])} ${state.profile.words.spent}',
+      if (b != null) '${state.profile.words.budget} ${state.compact(b)}',
     ].join(', ');
   }
 }

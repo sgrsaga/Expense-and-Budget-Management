@@ -5,6 +5,7 @@ library;
 import 'day.dart';
 import 'models.dart';
 import 'money.dart';
+import 'portfolio.dart';
 import 'sheet_file.dart';
 
 /// The columns to read, or -1 for one that the sheet doesn't have.
@@ -100,6 +101,9 @@ const _noteNames = [
   'note', 'notes', 'comment', 'comments', 'comments note', 'comment note', //
   'description', 'memo', 'details', 'remarks', 'title', 'payee',
 ];
+/// Types in this app's own export that are neither expense nor income.
+final _portfolioTypes = {for (final k in HoldingKind.values) _words(k.past)};
+
 const _typeNames = [
   'type', 'transaction type', 'income expense', 'expense income', 'entry type',
 ];
@@ -216,6 +220,8 @@ ImportPreview previewImport(
       skip('it is in $code, not ${currency.code}');
     } else if (type.contains('transfer')) {
       skip('it is a transfer between accounts');
+    } else if (_portfolioTypes.contains(type)) {
+      skip('it is a portfolio record, not money put in');
     } else {
       final category = r[columns.category], note = r[columns.note];
       good.add(ImportRow(
@@ -438,7 +444,11 @@ const _iconWords = {
   'card': ['credit', 'card'],
   'insurance': ['insurance'],
   'percent': ['tax', 'interest', 'vat'],
-  'invest': ['invest', 'stock'],
+  'gold': ['gold'],
+  'stocks': ['stock', 'share', 'equit'],
+  'fund': ['fund', 'trust'],
+  'property': ['property', 'land'],
+  'invest': ['invest'],
   'people': ['wage', 'salar', 'staff'],
   'horn': ['marketing', 'advert'],
   'laptop': ['computer', 'software', 'electronic', 'gadget'],

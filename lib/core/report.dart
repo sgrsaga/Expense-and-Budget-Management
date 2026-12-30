@@ -4,6 +4,7 @@ import 'day.dart';
 import 'ledger.dart';
 import 'models.dart';
 import 'money.dart';
+import 'portfolio.dart';
 import 'vat.dart';
 
 /// Income and expenses between two days, with the profit and VAT of a business.
@@ -15,7 +16,11 @@ class Report {
   Report(Ledger ledger, this.first, this.last)
       : ledger = ledger.byMonth,
         income = [for (final e in ledger.income) if (_in(e, first, last)) e],
-        expenses = [for (final e in ledger.expenses) if (_in(e, first, last)) e];
+        expenses = [for (final e in ledger.expenses) if (_in(e, first, last)) e],
+        records = [
+          for (final r in ledger.holdings)
+            if (r.day >= first && r.day <= last) r
+        ];
 
   /// Always month by month, however long the budgets last.
   final Ledger ledger;
@@ -24,10 +29,13 @@ class Report {
   final List<Income> income;
   final List<Expense> expenses;
 
+  /// What an investment profile recorded besides money put in.
+  final List<HoldingRecord> records;
+
   static bool _in(Entry e, int first, int last) =>
       e.day >= first && e.day <= last;
 
-  int get count => income.length + expenses.length;
+  int get count => income.length + expenses.length + records.length;
 
   bool get _vat => ledger.profile.vatRegistered;
 
@@ -92,7 +100,7 @@ class Report {
           isoDay(e.day),
           isoDay(ledger.firstDay(ledger.monthIndexOf(e.day))),
           ledger.profile.name,
-          e is Income ? 'Income' : 'Expense',
+          e is Income ? 'Income' : ledger.profile.words.title,
           e is Expense ? ledger.category(e.categoryId).name : '',
           if (business) ...[
             ledger.party(e.partyId)?.name ?? '',
@@ -105,6 +113,17 @@ class Report {
             currency.plain(e.vat.amount),
           ],
           currency.plain(e.amount),
+          currency.code,
+        ],
+      for (final r in records)
+        [
+          isoDay(r.day),
+          isoDay(ledger.firstDay(ledger.monthIndexOf(r.day))),
+          ledger.profile.name,
+          r.kind.past,
+          ledger.category(r.categoryId).name,
+          r.note,
+          currency.plain(r.amount),
           currency.code,
         ],
     ];
@@ -121,6 +140,8 @@ class Report {
     String money(int v) => currency.format(v);
     final suffix = _vat ? ', excluding VAT' : '';
     final business = ledger.profile.isBusiness, byMonth = months;
+    final words = ledger.profile.words, all = Words.capital(words.expenses);
+    final portfolio = Portfolio(ledger);
     return [
       ('title', ledger.profile.name, ''),
       ('note', '${fullDay(first)} to ${fullDay(last)}', ''),
@@ -129,11 +150,11 @@ class Report {
         for (final (name, v) in incomeBySource) ('row', name, money(v)),
         ('total', 'Total income', money(incomeTotal)),
       ],
-      ('heading', 'Expenses by category$suffix', ''),
+      ('heading', '$all by category$suffix', ''),
       for (final (name, v) in expensesByCategory) ('row', name, money(v)),
-      ('total', 'Total expenses', money(expenseTotal)),
+      ('total', 'Total ${words.expenses}', money(expenseTotal)),
       if (byMonth.length > 1) ...[
-        ('heading', 'Expenses by month$suffix', ''),
+        ('heading', '$all by month$suffix', ''),
         for (final m in byMonth) ('row', m.name, money(m.expenses)),
       ],
       if (business) ...[
@@ -143,6 +164,16 @@ class Report {
         ],
         ('heading', profit < 0 ? 'Loss' : 'Profit', ''),
         ('total', 'Income minus expenses', money(profit)),
+      ],
+      if (ledger.profile.isInvestment && portfolio.holdings.isNotEmpty) ...[
+        ('heading', 'Portfolio, everything up to now', ''),
+        for (final h in portfolio.holdings)
+          ('row', '${h.category.name}, worth', money(h.worth)),
+        ('total', 'Worth now', money(portfolio.worth)),
+        ('row', 'Put in', money(portfolio.paid)),
+        ('row', 'Sold', money(portfolio.sold)),
+        ('row', 'Interest and dividends received', money(portfolio.received)),
+        ('total', portfolio.gain < 0 ? 'Loss' : 'Gain', money(portfolio.gain.abs())),
       ],
       if (_vat) ...[
         ('heading', 'VAT', ''),

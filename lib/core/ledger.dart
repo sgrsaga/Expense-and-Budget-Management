@@ -3,6 +3,7 @@ import 'dart:math';
 import 'cycle.dart';
 import 'day.dart';
 import 'models.dart';
+import 'portfolio.dart';
 
 /// One category's figures for one budget period, usually a month.
 class CategoryMonth {
@@ -31,6 +32,7 @@ class Ledger {
     required this.expenses,
     this.income = const [],
     this.parties = const [],
+    this.holdings = const [],
     this.today,
   })  : assert(starts.isNotEmpty),
         monthStarts = List.unmodifiable(starts) {
@@ -82,6 +84,9 @@ class Ledger {
   final List<Expense> expenses;
   final List<Income> income;
   final List<Party> parties;
+
+  /// Values, sales and payouts of an investment profile, by day.
+  final List<HoldingRecord> holdings;
 
   late final Map<String, List<int>> _spent;
   late final Map<String, List<CategoryMonth>> _months;
@@ -169,6 +174,7 @@ class Ledger {
           expenses: expenses,
           income: income,
           parties: parties,
+          holdings: holdings,
           today: today,
         );
 
@@ -190,6 +196,7 @@ class Ledger {
           expenses: [for (final e in expenses) if (e.id != expenseId) e],
           income: income,
           parties: parties,
+          holdings: holdings,
           today: today,
         );
 

@@ -80,24 +80,28 @@ class _ExpenseFormState extends State<ExpenseForm> {
       supplier: _supplier.text.trim(),
       vat: vat,
     );
+    final words = state.profile.words;
     final m = state.ledger.month(id, state.ledger.monthIndexOf(_day));
     final name = state.ledger.category(id).name;
     navigator.pop(true);
     showMessage(
         messenger,
         m.trackOnly
-            ? 'Saved. ${state.money(m.spent)} spent on $name.'
+            ? 'Saved. ${state.money(m.spent)} ${words.spent} ${words.on} $name.'
             : m.isOver
-                ? 'Saved. $name is now ${state.money(-m.remaining)} over.'
-                : 'Saved. $name has ${state.money(m.remaining)} left.',
+                ? state.profile.isInvestment
+                    ? 'Saved. $name is ${state.money(-m.remaining)} above its target.'
+                    : 'Saved. $name is now ${state.money(-m.remaining)} over.'
+                : 'Saved. $name has ${state.money(m.remaining)} ${words.left}.',
         undo);
   }
 
   Future<void> _delete() async {
     final navigator = Navigator.of(context), messenger = ScaffoldMessenger.of(context);
-    final undo = await AppScope.read(context).deleteEntry(widget.expense!);
+    final state = AppScope.read(context), title = state.profile.words.title;
+    final undo = await state.deleteEntry(widget.expense!);
     navigator.pop();
-    showMessage(messenger, 'Expense deleted.', undo);
+    showMessage(messenger, '$title deleted.', undo);
   }
 
   @override
@@ -119,7 +123,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.expense == null ? 'Add expense' : 'Edit expense'),
+        title: Text('${widget.expense == null ? 'Add' : 'Edit'} ${state.profile.words.expense}'),
         actions: [
           if (widget.expense != null)
             TextButton(
@@ -220,9 +224,11 @@ class _ExpenseFormState extends State<ExpenseForm> {
               controller: _note,
               maxLength: 200,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                   labelText: 'Note',
-                  hintText: 'Optional, such as the shop name',
+                  hintText: state.profile.isInvestment
+                      ? 'Optional, such as the bank or fund'
+                      : 'Optional, such as the shop name',
                   counterText: ''),
             ),
             if (state.profile.isBusiness) ...[
@@ -249,7 +255,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
             child: _Keypad(onPressed: _press),
           ),
         BottomAction(
-          label: widget.expense == null ? 'Save expense' : 'Save changes',
+          label: widget.expense == null ? 'Save ${state.profile.words.expense}' : 'Save changes',
           onPressed: amount > 0 && selected != null && vat != null && !_saving
               ? () => _save(amount, vat)
               : null,
@@ -275,20 +281,30 @@ class _Preview extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context), c = category;
     var title = 'Pick a category';
-    var detail = 'You will see what is left before you save.';
+    final words = state.profile.words, investing = state.profile.isInvestment;
+    var detail = investing
+        ? 'You will see how close you are to the target.'
+        : 'You will see what is left before you save.';
     var background = context.colors.surface, color = context.colors.ink;
     if (c != null) {
       final m = state.ledger.without(ignoring).month(c.id, month);
       final after = m.remaining - amount;
       background = context.colors.tint(c.color);
       if (m.trackOnly) {
-        title = '${state.money(m.spent + amount)} spent on ${c.name}';
-        detail = 'This category has no budget.';
+        title = '${state.money(m.spent + amount)} ${words.spent} ${words.on} ${c.name}';
+        detail = 'This category has no ${words.budget}.';
       } else {
         final now = m.isOver
-            ? '${state.money(-m.remaining)} over now'
-            : '${state.money(m.remaining)} left now';
-        if (after < 0) {
+            ? '${state.money(-m.remaining)} ${words.over} now'
+            : '${state.money(m.remaining)} ${words.left} now';
+        if (investing) {
+          title = after > 0
+              ? '${state.money(after)} to go for ${c.name}'
+              : after == 0
+                  ? '${c.name} reaches its target'
+                  : '${c.name} goes ${state.money(-after)} above its target';
+          detail = '$now, of ${state.money(m.available)}.';
+        } else if (after < 0) {
           title = '${c.name} goes ${state.money(-after)} over';
           detail = '$now. You can still save it.';
           background = context.colors.overTint;

@@ -2,6 +2,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../core/models.dart';
+import '../core/portfolio.dart';
 import '../core/reminder.dart';
 
 /// SQLite storage on the phone. Every record has a unique ID and a change time,
@@ -37,6 +38,11 @@ class AppDatabase {
       'profile_id TEXT NOT NULL REFERENCES profiles(id), title TEXT NOT NULL, '
       'day INTEGER NOT NULL, minute INTEGER NOT NULL, repeat TEXT NOT NULL, '
       'note TEXT NOT NULL, $_meta)';
+  static const _holdings = 'CREATE TABLE holdings (id TEXT PRIMARY KEY, '
+      'profile_id TEXT NOT NULL REFERENCES profiles(id), '
+      'category_id TEXT NOT NULL REFERENCES categories(id), kind TEXT NOT NULL, '
+      'amount INTEGER NOT NULL, day INTEGER NOT NULL, counted INTEGER NOT NULL, '
+      'note TEXT NOT NULL, $_meta)';
   static const _days = 'days INTEGER NOT NULL DEFAULT 30';
 
   static Future<void> _upgrade(Database db, int from, int to) async {
@@ -53,6 +59,7 @@ class AppDatabase {
       await db.execute('ALTER TABLE budget_settings ADD COLUMN $_days');
     }
     if (from < 5) await db.execute(_reminders);
+    if (from < 6) await db.execute(_holdings);
   }
 
   static Future<void> _create(Database db, int version) async {
@@ -81,6 +88,7 @@ class AppDatabase {
     await db.execute('CREATE TABLE income (id TEXT PRIMARY KEY, '
         'profile_id TEXT NOT NULL REFERENCES profiles(id), $entry, $meta)');
     await db.execute(_reminders);
+    await db.execute(_holdings);
     await db.execute('CREATE TABLE app_settings (key TEXT PRIMARY KEY, value TEXT)');
     await db.execute('CREATE INDEX expenses_by_day ON expenses (profile_id, day)');
   }
@@ -117,10 +125,10 @@ class AppDatabase {
         await batch.commit(noResult: true);
       });
 
-  static const _version = 5;
+  static const _version = 6;
   static const _tables = [
     'profiles', 'parties', 'months', 'categories', 'budget_settings', //
-    'expenses', 'income', 'reminders',
+    'expenses', 'income', 'reminders', 'holdings',
   ];
 
   /// Every record that isn't deleted, for a backup file. The app lock stays
@@ -152,8 +160,10 @@ class AppDatabase {
         final columns = {
           for (final c in await tx.rawQuery('PRAGMA table_info($t)')) c['name']
         };
-        // Backups from before version 5 have no reminders.
-        final rows = t == 'reminders' ? tables[t] ?? const [] : tables[t];
+        // Older backups have no reminders, or no holdings.
+        final rows = t == 'reminders' || t == 'holdings'
+            ? tables[t] ?? const []
+            : tables[t];
         for (final row in rows as List) {
           batch.insert(t, {
             for (final MapEntry(:key, :value) in (row as Map).entries)
@@ -213,6 +223,14 @@ class AppDatabase {
             whereArgs: [profileId],
             orderBy: 'day, rowid'))
           Income.fromRow(r)
+      ];
+
+  Future<List<HoldingRecord>> holdings(String profileId) async => [
+        for (final r in await _db.query('holdings',
+            where: 'deleted = 0 AND profile_id = ?',
+            whereArgs: [profileId],
+            orderBy: 'day, rowid'))
+          HoldingRecord.fromRow(r)
       ];
 
   Future<List<Party>> parties(String profileId) async => [

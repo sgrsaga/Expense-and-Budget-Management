@@ -78,7 +78,7 @@ class MonthSheet extends StatelessWidget {
                       : Icons.radio_button_off),
                   title: Text(dayRange(ledger.firstDay(i), ledger.lastDay(i))),
                   subtitle: Text(
-                      '${state.compact(spent[i])} spent${i == last ? ', this ${state.unit}' : ''}'),
+                      '${state.compact(spent[i])} ${state.profile.words.spent}${i == last ? ', this ${state.unit}' : ''}'),
                   onTap: () {
                     state.viewMonth(i);
                     Navigator.of(context).pop();

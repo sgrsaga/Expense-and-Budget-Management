@@ -267,7 +267,7 @@ class _ImportScreenState extends State<ImportScreen> {
           Text(
               [
                 if (expenses.isNotEmpty)
-                  '${expenses.length} ${expenses.length == 1 ? 'expense' : 'expenses'}, ${state.money(total(expenses))}',
+                  '${expenses.length} ${expenses.length == 1 ? state.profile.words.expense : state.profile.words.expenses}, ${state.money(total(expenses))}',
                 if (expenses.length < rows.length)
                   '${rows.length - expenses.length} income, ${state.money(total(rows.where((r) => r.isIncome)))}',
               ].join('\n'),
@@ -292,7 +292,7 @@ class _ImportScreenState extends State<ImportScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-                '$income income ${income == 1 ? 'row is' : 'rows are'} left out, because a personal profile records expenses only.',
+                '$income income ${income == 1 ? 'row is' : 'rows are'} left out, because ${state.profile.isInvestment ? 'an investment profile records investments' : 'a personal profile records expenses'} only.',
                 style: muted),
           ),
         if (preview != null && preview.problems.isNotEmpty)
@@ -326,7 +326,7 @@ class _ImportScreenState extends State<ImportScreen> {
           ),
         ],
         if (preview != null && preview.mixedSigns) ...[
-          const SectionTitle('Which amounts are expenses?',
+          SectionTitle('Which amounts are ${state.profile.words.expenses}?',
               subtitle: 'Some amounts have a minus. The others are income.'),
           SegmentedButton<bool>(
             segments: const [
@@ -374,7 +374,7 @@ class _ImportScreenState extends State<ImportScreen> {
               decoration: InputDecoration(
                 labelText: name,
                 helperText:
-                    '${groups[name]!.$1} ${groups[name]!.$1 == 1 ? 'expense' : 'expenses'}, ${state.compact(groups[name]!.$2)}',
+                    '${groups[name]!.$1} ${groups[name]!.$1 == 1 ? state.profile.words.expense : state.profile.words.expenses}, ${state.compact(groups[name]!.$2)}',
               ),
               items: [
                 const DropdownMenuItem(value: '', child: Text('New category')),

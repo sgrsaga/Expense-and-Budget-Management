@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.0
+
+- Investment profiles, to plan how much to put into fixed deposits, gold, unit trusts, stocks, bonds and other types. A budget is a target to reach, so going past it is not a warning
+- A Portfolio tab with what each investment cost, what it is worth now, and the gain or loss
+- Records of values, interest and dividends, sales, and what you owned before using the app
+
 ## 1.0.0
 
 - First version for Google Play

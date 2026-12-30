@@ -19,11 +19,17 @@ import 'reminders_screen.dart';
 import 'theme.dart';
 import 'theme_screen.dart';
 
-String profileIcon(ProfileKind kind) =>
-    kind == ProfileKind.personal ? 'home' : 'shop';
+String profileIcon(ProfileKind kind) => switch (kind) {
+      ProfileKind.personal => 'home',
+      ProfileKind.business => 'shop',
+      ProfileKind.investment => 'invest',
+    };
 
-String profileLabel(ProfileKind kind) =>
-    kind == ProfileKind.personal ? 'Personal' : 'Business';
+String profileLabel(ProfileKind kind) => switch (kind) {
+      ProfileKind.personal => 'Personal',
+      ProfileKind.business => 'Business',
+      ProfileKind.investment => 'Investment',
+    };
 
 /// Switch between profiles, edit the open one or add another.
 class ProfileSheet extends StatelessWidget {
@@ -358,13 +364,26 @@ class _ProfileFormState extends State<ProfileForm> {
         if (!widget.editing) ...[
           const SectionTitle('What is this budget for?'),
           SegmentedButton<ProfileKind>(
+            // Three names only fit on a small phone without the tick.
+            showSelectedIcon: false,
             segments: [
               for (final k in ProfileKind.values)
-                ButtonSegment(value: k, label: Text(profileLabel(k)))
+                ButtonSegment(
+                    value: k,
+                    label: FittedBox(
+                        fit: BoxFit.scaleDown, child: Text(profileLabel(k))))
             ],
             selected: {_kind},
             onSelectionChanged: (s) => setState(() => _kind = s.first),
           ),
+          if (_kind == ProfileKind.investment)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                  'Plan how much to put into deposits, gold, stocks and more, '
+                  'and see what they are worth.',
+                  style: TextStyle(color: context.colors.muted)),
+            ),
         ],
         const SectionTitle('Name'),
         TextField(

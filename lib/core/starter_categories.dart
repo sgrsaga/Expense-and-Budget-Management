@@ -20,4 +20,12 @@ const starterCategories = <ProfileKind, List<(String, String, int)>>{
     ('Marketing', 'horn', 0),
     ('Utilities', 'power', 1),
   ],
+  ProfileKind.investment: [
+    ('Fixed deposit', 'bank', 4),
+    ('Gold', 'gold', 1),
+    ('Unit trust', 'fund', 3),
+    ('Stocks', 'stocks', 2),
+    ('Bonds', 'receipt', 5),
+    ('Retirement fund', 'savings', 6),
+  ],
 };

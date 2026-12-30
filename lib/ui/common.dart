@@ -253,6 +253,18 @@ Future<int?> pickDay(BuildContext context, int current) async {
   return picked == null ? null : dayFromDate(picked);
 }
 
+/// Asks for today or any earlier day, also from long before the first month.
+Future<int?> pickPastDay(BuildContext context, int current) async {
+  final today = AppScope.read(context).today;
+  final picked = await showDatePicker(
+    context: context,
+    initialDate: _localDate(current),
+    firstDate: DateTime(1950),
+    lastDate: _localDate(today < current ? current : today),
+  );
+  return picked == null ? null : dayFromDate(picked);
+}
+
 /// Asks for today or a later day.
 Future<int?> pickFutureDay(BuildContext context, int current) async {
   final today = AppScope.read(context).today;
