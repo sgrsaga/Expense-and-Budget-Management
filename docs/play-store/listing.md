@@ -11,71 +11,88 @@ Budget Cooler: Expense Tracker
 **Short description** (at most 80 characters)
 
 ```text
-Offline budget and expense tracker with jars, charts and bill reminders.
+Track your budget, balance your expenses and reach your financial goals.
 ```
 
-**Full description**
+**Full description** (at most 4000 characters)
 
 ```text
-Budget Cooler helps you see what you have spent and what is left, without handing your finances to anyone. Everything stays on your phone. There is no account, no ads and no internet permission.
+Budget Cooler helps you track your budget, balance your expenses and reach your financial goals. Plan what you want to spend, record what you do spend, and see at a glance what is left.
+
+Everything stays on your phone. There is no account to create, no ads, and the app has no internet permission.
 
 SEE WHAT IS LEFT
-• Give each category a budget and watch it as a jar
-• Prefer another view? Switch to bars, columns, a heat map or a pie chart
-• Categories over budget stand out in red
+• Set a budget for each category and watch it as a jar
+• Prefer another view? Switch to horizontal or vertical bars, a heat map or a pie chart
+• See your total spending, and how much is left or over budget
+• Carry what is left into the next period, or start fresh
 
 BUDGET YOUR WAY
 • Budget by month, quarter, half year, year or your own dates
-• Start the month on your payday
-• Keep separate profiles, such as home, business and investments, each with its own currency and theme
+• Start your month on payday, or any other day
+• Create your own categories, with icons and colours
+• Keep separate profiles for home, business and investments, each with its own currency and theme
 
 UNDERSTAND YOUR SPENDING
-• Compare months and see where the money goes
-• See every expense by day or by category
-• Export to CSV or PDF
+• Compare periods and see where your money goes
+• Look through your expenses by day or by category
+• Go back to any past month, or choose your own dates
+• Export your entries to CSV or PDF
 
-REMEMBER YOUR BILLS
-• Set reminders for credit cards, rent, insurance or anything else
-• Once, or every day, week, month or year
+NEVER MISS A BILL
+• Set reminders for credit cards, rent, insurance and more
+• Choose the date and time
+• Repeat them every day, week, month or year
 
 FOR SMALL BUSINESSES
-• Record income and expenses by category, and see your profit
-• Set your financial year, tax-exempt amount and tax bands to estimate the tax due
+• Record income and expenses by category
+• Set income targets and follow your profit
+• Set your own financial year, and see net profit before tax
+• Add a tax-exempt amount and tax bands to estimate the tax due
 • Keep track of suppliers and customers
-• Optional VAT on each entry
+• Add VAT to entries if you need it
 
 FOR YOUR INVESTMENTS
-• Set targets for fixed deposits, gold, unit trusts, stocks and more
-• Enter what they are worth, and see your gain or loss
+• Plan how much to put into fixed deposits, gold, unit trusts, stocks and more
+• Enter what they are worth now, and see your gain or loss
 • Record interest, dividends and sales
 
 PRIVATE BY DESIGN
 • Works fully offline
-• Optional PIN and fingerprint lock
-• Backup files that you save where you choose
-• Import from CSV, Excel or ODS
+• Lock the app with a PIN or fingerprint
+• Save a backup file wherever you choose, and restore it when you change phones
+• Import entries from CSV, Excel or ODS files
 
-Your data is only on your phone, so make a backup now and then, and before you change phones.
+Your data is only on your phone, so make a backup now and then. Uninstalling the app deletes its data.
 
-Budget Cooler is a record-keeping tool. It does not connect to your bank, move money or give financial or tax advice. Tax amounts are estimates from what you enter.
+Budget Cooler is a record-keeping tool. It does not connect to your bank, move money, or give financial or tax advice. Investment values and tax amounts are based only on what you enter.
 ```
 
 ## Pictures
 
-All are in [images](images). The entries in them are made up.
+All are in [images](images), and show the real screens. The entries in them are made up.
 
 | Field in Play Console | File | Alt text |
 |---|---|---|
 | App icon | `icon-512.png` | |
-| Feature graphic | `feature-graphic.png` | Budget Cooler logo, a cool box holding money and a rising graph |
-| Phone screenshot 1 | `1-jars.png` | A jar for each category with the amount spent and left |
-| Phone screenshot 2 | `2-pie.png` | Pie chart of spending by category |
-| Phone screenshot 3 | `3-heat.png` | Heat map of how much of each budget is used |
-| Phone screenshot 4 | `4-reports.png` | Bar chart comparing six months of spending |
-| Phone screenshot 5 | `5-reminders.png` | List of bill reminders with dates and times |
-| Phone screenshot 6 | `6-business.png` | Income, expenses and profit of a business |
-| Phone screenshot 7 | `7-night.png` | Category jars in the dark theme |
-| Phone screenshot 8 | `8-themes.png` | Eight colour themes to choose from |
+| Feature graphic | `feature-graphic.png` | Budget Cooler logo beside its business, personal and investment screens |
+
+Upload all eight from `phone` as phone screenshots, from `tablet-7` as 7-inch tablet screenshots
+and from `tablet-10` as 10-inch tablet screenshots. The names and alt texts are the same in each.
+
+| File | Alt text |
+|---|---|
+| `1-personal.png` | A personal budget with a jar for each category, showing what is spent and left |
+| `2-business.png` | Income of a business by category, with a target for each |
+| `3-investment.png` | Investments with what each is worth and its gain |
+| `4-compare.png` | Bar chart comparing six months of spending |
+| `5-details.png` | Expenses of a month by day |
+| `6-profiles.png` | Menu with personal, business and investment profiles, and the settings |
+| `7-views.png` | Pie chart, heat map, horizontal bars and vertical bars of the same budget |
+| `8-tax.png` | Net profit, tax bands and tax due for a financial year |
+
+**Video** (optional): [budget-cooler.mp4](video/budget-cooler.mp4) has no sound. Upload it to
+YouTube as public or unlisted, without ads or an age restriction, and paste its address.
 
 ## Release notes for 1.3.0
 
