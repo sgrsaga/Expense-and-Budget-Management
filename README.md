@@ -60,6 +60,15 @@ flutter build apk --release --target-platform android-arm64
 The install file is `build/app/outputs/flutter-apk/app-release.apk`. Leave out
 `--target-platform` for a larger file that also runs on older phones and emulators.
 
+For Google Play, build a bundle instead. It is saved as
+`build/app/outputs/bundle/release/app-release.aab`. The texts, pictures and steps for the store
+are in [docs/play-store](docs/play-store), and the privacy policy is in
+[docs/privacy-policy.md](docs/privacy-policy.md).
+
+```bash
+flutter build appbundle --release
+```
+
 ## Install on a phone
 
 Turn on **USB debugging** in the phone's developer options (and **Install via USB** on a
@@ -80,10 +89,11 @@ restore it in the new one. Keep the old app until you have checked the entries.
 - **Version:** raise `version` in `pubspec.yaml`, both the name and the number after `+`, for
   every build you install. Match the name in `lib/core/app_version.dart`, which the app shows,
   and add it to `CHANGELOG.md`.
-- **Signing key:** builds are signed with the Android debug key of the computer that makes them,
-  `~/.android/debug.keystore`. A phone only accepts an update signed with the same key, so back
-  the key up and copy it to any other computer you build on. Never commit it. A Google Play
-  release needs its own key, and moving to it means a backup, an uninstall and a restore.
+- **Signing keys:** an APK is signed with the Android debug key of the computer that makes it,
+  `~/.android/debug.keystore`, and a bundle for Google Play with the upload key named in
+  `android/key.properties`. Back both keys up, and never commit them. A phone only accepts an
+  update signed with the same key, so moving from a USB copy to the Google Play one means a
+  backup, an uninstall and a restore.
 - **Stored names:** category icon names, colour positions, theme keys, and the
   `BudgetView` and `Repeat` names are in the database, so
   only ever add to them.

@@ -1,5 +1,10 @@
 # Changes
 
+## 1.0.0
+
+- First version for Google Play
+- Android no longer copies the app's data to Google's cloud by itself. Use Backup and restore to keep a copy
+
 ## 0.7.0
 
 - The app is now called Budget Cooler, with a new icon and the package name `com.budgetcooler.app`
