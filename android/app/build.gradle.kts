@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.budgetjars.budget_app"
+    namespace = "com.budgetcooler.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,8 +15,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.budgetjars.budget_app"
+        // Permanent once the app is on Google Play.
+        applicationId = "com.budgetcooler.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

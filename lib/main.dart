@@ -106,7 +106,7 @@ class _BudgetAppState extends State<BudgetApp> {
             final state = AppScope.of(context);
             final theme = state.hasProfile ? state.profile.theme : defaultTheme;
             return MaterialApp(
-            title: 'Budget',
+            title: 'Budget Cooler',
             theme: buildTheme(theme),
             navigatorKey: _navigator,
             builder: (context, child) => AnnotatedRegion(

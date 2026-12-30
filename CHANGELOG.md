@@ -1,5 +1,10 @@
 # Changes
 
+## 0.7.0
+
+- The app is now called Budget Cooler, with a new icon and the package name `com.budgetcooler.app`
+- Android installs it as a separate app from 0.6.0 and earlier. To move your entries, make a backup in the old app and restore it in this one
+
 ## 0.6.0
 
 - Reminders for each profile: a notification at a chosen date and time, once or repeating

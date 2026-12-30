@@ -1,4 +1,4 @@
-# Budget
+# Budget Cooler
 
 An offline Android budget app for personal and small business use, built in Flutter.
 All data stays on the phone. There is no account and no server, and the app has no
@@ -70,6 +70,10 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 ```
 
 Never uninstall the app to get past a failed update, because that deletes its data.
+
+Up to 0.6.0 the app was called Budget, with the package name `com.budgetjars.budget_app`. Android
+treats Budget Cooler (`com.budgetcooler.app`) as a separate app, so make a backup in the old one and
+restore it in the new one. Keep the old app until you have checked the entries.
 
 ## Rules for every change
 

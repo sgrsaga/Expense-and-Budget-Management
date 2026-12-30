@@ -1,4 +1,4 @@
-package com.budgetjars.budget_app
+package com.budgetcooler.app
 
 import android.Manifest
 import android.content.ActivityNotFoundException

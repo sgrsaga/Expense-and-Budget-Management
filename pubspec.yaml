@@ -1,7 +1,7 @@
 name: budget_app
-description: Offline budget app with custom budget months, for personal and small business use.
+description: Budget Cooler, an offline budget app with custom budget months, for personal and small business use.
 publish_to: none
-version: 0.6.0+10
+version: 0.7.0+11
 
 environment:
   sdk: ^3.12.0
