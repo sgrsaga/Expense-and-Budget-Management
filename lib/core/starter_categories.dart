@@ -29,3 +29,11 @@ const starterCategories = <ProfileKind, List<(String, String, int)>>{
     ('Retirement fund', 'savings', 6),
   ],
 };
+
+/// Income categories that a new business starts with.
+const starterIncome = [
+  ('Sales', 'cart', 2),
+  ('Services', 'handshake', 3),
+  ('Rent received', 'key', 1),
+  ('Other income', 'cash', 4),
+];

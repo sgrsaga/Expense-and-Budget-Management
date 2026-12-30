@@ -114,6 +114,7 @@ void main() {
       await tap(find.byIcon(Icons.storefront_outlined));
       await tap(find.widgetWithText(FloatingActionButton, 'Income'));
       await type(field('Amount received'), '11800');
+      await tap(find.widgetWithText(ChoiceChip, 'Sales'));
       await type(field('Received from'), 'Shop sales');
       await settle();
       await tap(text('Save income'));

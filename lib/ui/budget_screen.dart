@@ -17,7 +17,7 @@ class BudgetScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     if (state.viewingRange) return _SpentBetween(onOpenCategory);
-    final ledger = state.ledger, i = state.viewIndex;
+    final ledger = state.book, i = state.viewIndex;
     final categories = ledger.categoriesIn(i);
     final anyBudget = categories.any((c) => !ledger.month(c.id, i).trackOnly);
     final total = ledger.totalSpent(i), available = ledger.totalAvailable(i);
@@ -25,7 +25,7 @@ class BudgetScreen extends StatelessWidget {
     final last = ledger.lastDay(i), length = last - ledger.firstDay(i) + 1;
     final daysLeft = (last - state.today + 1).clamp(1, length);
     final current = state.viewingCurrent;
-    final words = state.profile.words, investing = state.profile.isInvestment;
+    final words = state.words, investing = state.hasTargets;
 
     final pace = !current
         ? '${state.profile.period.title} finished'
@@ -59,6 +59,11 @@ class BudgetScreen extends StatelessWidget {
       ),
       Expanded(
         child: CustomScrollView(slivers: [
+          if (state.profile.isBusiness)
+            const SliverPadding(
+              padding: EdgeInsets.fromLTRB(16, 14, 16, 0),
+              sliver: SliverToBoxAdapter(child: IncomeSwitch()),
+            ),
           if (note != null)
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
@@ -87,7 +92,7 @@ class BudgetScreen extends StatelessWidget {
                     child: OutlinedButton.icon(
                       style: outlinedStyle(context),
                       onPressed: () =>
-                          openScreen(context, const CategoryForm()),
+                          openScreen(context, CategoryForm(isIncome: state.showsIncome)),
                       icon: const Icon(Icons.add),
                       label: const Text('Add category'),
                     ),
@@ -123,7 +128,7 @@ class BudgetScreen extends StatelessWidget {
                       side: BorderSide(color: context.colors.line, width: 2),
                       shape: const RoundedRectangleBorder(borderRadius: _jarShape),
                     ),
-                    onPressed: () => openScreen(context, const CategoryForm()),
+                    onPressed: () => openScreen(context, CategoryForm(isIncome: state.showsIncome)),
                     child: const Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -150,9 +155,9 @@ class _SpentBetween extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = AppScope.of(context), ledger = state.ledger;
+    final state = AppScope.of(context), ledger = state.book;
     final first = state.viewFirst, last = state.viewLast;
-    final words = state.profile.words;
+    final words = state.words;
     final spent = <String, int>{};
     for (final e in ledger.expensesBetween(first, last)) {
       spent.update(e.categoryId, (t) => t + e.amount, ifAbsent: () => e.amount);
@@ -171,6 +176,10 @@ class _SpentBetween extends StatelessWidget {
         child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
             children: [
+              if (state.profile.isBusiness) ...[
+                const IncomeSwitch(),
+                const SizedBox(height: 14),
+              ],
               Text(
                   categories.isEmpty
                       ? 'Nothing was ${words.spent} between these dates.'

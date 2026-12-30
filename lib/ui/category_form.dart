@@ -2,13 +2,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../core/models.dart';
+import '../state/app_state.dart';
 import 'category_icon.dart';
 import 'common.dart';
 import 'theme.dart';
 
 class CategoryForm extends StatefulWidget {
-  const CategoryForm({super.key, this.category});
+  const CategoryForm({super.key, this.category, this.isIncome = false});
   final Category? category;
+
+  /// Whether a new category is for income.
+  final bool isIncome;
 
   @override
   State<CategoryForm> createState() => _CategoryFormState();
@@ -28,14 +32,15 @@ class _CategoryFormState extends State<CategoryForm> {
     final c = widget.category;
     if (c == null) return;
     final state = AppScope.read(context);
-    final budget = state.ledger.currentBudget(c);
+    final book = c.isIncome ? state.ledger.incomeBook : state.ledger;
+    final budget = book.currentBudget(c);
     _name.text = c.name;
     if (budget > 0) {
       _budget.text = state.currency.toInput(budget);
     }
     _icon = c.icon;
     _color = c.color;
-    _carryOver = state.ledger.currentSetting(c).carryOver;
+    _carryOver = book.currentSetting(c).carryOver;
   }
 
   @override
@@ -45,10 +50,15 @@ class _CategoryFormState extends State<CategoryForm> {
     super.dispose();
   }
 
+  bool get _income => widget.category?.isIncome ?? widget.isIncome;
+  Words _words(AppState state) =>
+      _income ? Words.forIncome : state.profile.words;
+
   void _fail(String message) => setState(() => _error = message);
 
   Future<void> _save() async {
-    final state = AppScope.read(context), ledger = state.ledger;
+    final state = AppScope.read(context);
+    final ledger = _income ? state.ledger.incomeBook : state.ledger;
     final navigator = Navigator.of(context), messenger = ScaffoldMessenger.of(context);
     final name = _name.text.trim();
     if (name.isEmpty) return _fail('Give the category a name.');
@@ -59,7 +69,7 @@ class _CategoryFormState extends State<CategoryForm> {
     }
     final budget =
         _budget.text.trim().isEmpty ? 0 : state.currency.parse(_budget.text);
-    if (budget == null) return _fail('Enter the ${state.profile.words.budget} as a number, such as 250.');
+    if (budget == null) return _fail('Enter the ${_words(state).budget} as a number, such as 250.');
     setState(() => _saving = true);
     final undo = await state.saveCategory(
       existing: widget.category,
@@ -68,12 +78,13 @@ class _CategoryFormState extends State<CategoryForm> {
       color: _color,
       budget: budget,
       carryOver: _carryOver,
+      isIncome: _income,
     );
     navigator.pop();
     showMessage(
         messenger,
         budget == 0
-            ? '$name saved without a ${state.profile.words.budget}.'
+            ? '$name saved without a ${_words(state).budget}.'
             : '$name saved with ${state.money(budget)} a ${state.unit}.',
         undo);
   }
@@ -83,7 +94,7 @@ class _CategoryFormState extends State<CategoryForm> {
     final navigator = Navigator.of(context), messenger = ScaffoldMessenger.of(context);
     if (!state.canRemoveCategory(c)) {
       return _fail(
-          '${c.name} has ${state.profile.words.expenses} this ${state.unit}. Move or delete them first.');
+          '${c.name} has ${_words(state).expenses} this ${state.unit}. Move or delete them first.');
     }
     final undo = await state.removeCategory(c);
     navigator.pop();
@@ -95,7 +106,7 @@ class _CategoryFormState extends State<CategoryForm> {
     final state = AppScope.of(context);
     return Scaffold(
       appBar: AppBar(
-          title: Text(widget.category == null ? 'New category' : 'Edit category')),
+          title: Text('${widget.category == null ? 'New' : 'Edit'} ${_income ? 'income ' : ''}category')),
       bottomNavigationBar: Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
         child: BottomAction(
@@ -124,7 +135,7 @@ class _CategoryFormState extends State<CategoryForm> {
                   FilteringTextInputFormatter.allow(RegExp(r'[\d.]'))
                 ],
                 decoration: InputDecoration(
-                    labelText: '${state.profile.period.adjective} ${state.profile.words.budget}',
+                    labelText: '${state.profile.period.adjective} ${_words(state).budget}',
                     prefixText: state.currency.symbol,
                     hintText: '0'),
               ),
@@ -136,7 +147,7 @@ class _CategoryFormState extends State<CategoryForm> {
           contentPadding: EdgeInsets.zero,
           title: Text('Carry over to next ${state.unit}'),
           subtitle: Text(
-              '${state.profile.isInvestment ? 'What you miss, or put in extra,' : 'What is left, or overspent,'} moves into next ${state.unit}. Off means a fresh start.'),
+              '${_income ? 'What you miss, or receive in extra,' : state.profile.isInvestment ? 'What you miss, or put in extra,' : 'What is left, or overspent,'} moves into next ${state.unit}. Off means a fresh start.'),
           value: _carryOver,
           onChanged: (v) => setState(() => _carryOver = v),
         ),

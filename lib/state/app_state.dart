@@ -10,6 +10,7 @@ import '../core/models.dart';
 import '../core/money.dart';
 import '../core/portfolio.dart';
 import '../core/reminder.dart';
+import '../core/tax.dart';
 import '../core/sheet_import.dart';
 import '../core/starter_categories.dart';
 import '../core/vat.dart';
@@ -77,6 +78,23 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _showIncome = false;
+
+  /// Whether a business is looking at its income instead of its spending.
+  bool get showsIncome => profile.isBusiness && _showIncome;
+  void showIncome(bool value) {
+    _showIncome = value;
+    notifyListeners();
+  }
+
+  /// The books, words and meaning of a budget on the Budget and Categories
+  /// tabs.
+  Ledger get book => showsIncome ? ledger.incomeBook : ledger;
+  Words get words => showsIncome ? Words.forIncome : profile.words;
+
+  /// Whether a budget is something to reach rather than to stay within.
+  bool get hasTargets => showsIncome || profile.isInvestment;
+
   Future<void> load() async {
     profiles = await _db.profiles();
     if (profiles.isEmpty) _ledger = null;
@@ -98,6 +116,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> switchProfile(String id) async {
+    _showIncome = false;
     await _open(id);
     await _db.setSetting('active_profile', id);
     notifyListeners();
@@ -118,10 +137,19 @@ class AppState extends ChangeNotifier {
     }
     profiles = await _db.profiles();
     final previous = _viewIndex;
+    final starts = await _db.monthStarts(id);
+    var categories = await _db.categories(id);
+    // A business from before income had categories gets the usual ones.
+    if (p.isBusiness && !categories.any((c) => c.isIncome)) {
+      await _db.save(_starterIncome(p, starts.first));
+      categories = await _db.categories(id);
+    }
     _ledger = Ledger(
       profile: p,
-      starts: await _db.monthStarts(id),
-      categories: await _db.categories(id),
+      starts: starts,
+      categories: [for (final c in categories) if (!c.isIncome) c],
+      incomeCategories: [for (final c in categories) if (c.isIncome) c],
+      taxRules: await _db.taxRules(id),
       expenses: await _db.expenses(id),
       income: await _db.income(id),
       parties: await _db.parties(id),
@@ -133,6 +161,28 @@ class AppState extends ChangeNotifier {
         ? previous.clamp(0, ledger.currentIndex)
         : ledger.currentIndex;
   }
+
+  List<(String, DbRow)> _starterIncome(Profile p, int start) => [
+        for (final (i, (name, icon, color)) in starterIncome.indexed) ...() {
+          final id = _uuid.v4();
+          return [
+            (
+              'categories',
+              Category(
+                id: id,
+                profileId: p.id,
+                name: name,
+                icon: icon,
+                color: color,
+                position: i,
+                settings: const [],
+                isIncome: true,
+              ).toRow()
+            ),
+            ('budget_settings', _noBudget(start).toRow(id)),
+          ];
+        }()
+      ];
 
   DbRow _monthRow(String profileId, int start) =>
       {'id': _uuid.v4(), 'profile_id': profileId, 'start': start};
@@ -207,7 +257,9 @@ class AppState extends ChangeNotifier {
       ledger.expenses.isNotEmpty ||
       ledger.income.isNotEmpty ||
       ledger.holdings.isNotEmpty ||
-      ledger.categories.any((c) => c.settings.any((s) => s.amount != 0));
+      ledger.taxRules.isNotEmpty ||
+      [...ledger.categories, ...ledger.incomeCategories]
+          .any((c) => c.settings.any((s) => s.amount != 0));
 
   Future<void> updateProfile(
       {required String name,
@@ -244,6 +296,22 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Deletes the open profile with everything in it, and opens another one.
+  /// Without another, the app starts again as if it were new.
+  Future<Undo> deleteProfile() async {
+    final id = profile.id;
+    final ids = await _db.removeProfile(id);
+    _showIncome = false;
+    await load();
+    if (hasProfile) await _db.setSetting('active_profile', profile.id);
+    return () async {
+      await _db.bringBack(ids);
+      await _db.setSetting('active_profile', id);
+      _showIncome = false;
+      await load();
+    };
+  }
+
   Future<void> setTheme(String theme) =>
       _write([('profiles', profile.copyWith(theme: theme).toRow())]);
 
@@ -274,7 +342,9 @@ class AppState extends ChangeNotifier {
     required int color,
     required int budget,
     required bool carryOver,
+    bool isIncome = false,
   }) async {
+    final income = existing?.isIncome ?? isIncome;
     final start = ledger.changeStart(existing);
     final current = existing?.settings.where((s) => s.fromStart == start).firstOrNull;
     final setting = BudgetSetting(
@@ -292,8 +362,10 @@ class AppState extends ChangeNotifier {
       icon: icon,
       color: color,
       position: existing?.position ??
-          ledger.categories.fold(0, (m, c) => c.position >= m ? c.position + 1 : m),
+          (income ? ledger.incomeCategories : ledger.categories)
+              .fold(0, (m, c) => c.position >= m ? c.position + 1 : m),
       settings: [setting],
+      isIncome: income,
     );
     await _write([
       ('categories', c.toRow()),
@@ -309,7 +381,10 @@ class AppState extends ChangeNotifier {
   }
 
   bool canRemoveCategory(Category c) =>
-      ledger.month(c.id, ledger.currentIndex).spent == 0;
+      (c.isIncome ? ledger.incomeBook : ledger)
+          .month(c.id, ledger.currentIndex)
+          .spent ==
+      0;
 
   /// Removes a category from the current period on. Past ones keep it.
   Future<Undo> removeCategory(Category c) async {
@@ -441,6 +516,7 @@ class AppState extends ChangeNotifier {
   Future<Undo> saveIncome({
     Income? existing,
     required String source,
+    String? categoryId,
     required int amount,
     required int day,
     required String note,
@@ -458,6 +534,7 @@ class AppState extends ChangeNotifier {
           note: note,
           partyId: partyId,
           vat: vat,
+          categoryId: categoryId,
         ),
         rows);
   }
@@ -485,6 +562,37 @@ class AppState extends ChangeNotifier {
     final table = switch (e) { Expense() => 'expenses', Income() => 'income' };
     await _write([(table, {...e.toRow(), 'deleted': 1})]);
     return () => _write([(table, e.toRow())]);
+  }
+
+  // Financial years
+
+  Future<Undo> saveFinancialYear(int first, int last) async {
+    final before = profile;
+    await _write([
+      ('profiles', before.copyWith(yearFirst: first, yearLast: last).toRow())
+    ]);
+    return () => _write([('profiles', before.toRow())]);
+  }
+
+  /// Sets the tax for the financial year from [first] to [last], and for the
+  /// later ones that have no rule of their own.
+  Future<Undo> saveTaxRule(
+      {required int first,
+      required int last,
+      required int exempt,
+      required List<TaxBand> bands}) async {
+    final existing = ledger.taxRules
+        .where((r) => r.fromDay >= first && r.fromDay <= last)
+        .lastOrNull;
+    final rule = TaxRule(
+        id: existing?.id ?? _uuid.v4(),
+        profileId: profile.id,
+        fromDay: first,
+        exempt: exempt,
+        bands: bands);
+    await _write([('tax_rules', rule.toRow())]);
+    return () => _write(
+        [('tax_rules', existing?.toRow() ?? {...rule.toRow(), 'deleted': 1})]);
   }
 
   // Investments
@@ -596,6 +704,10 @@ class AppState extends ChangeNotifier {
         batch.add(('budget_settings', _noBudget(start).toRow(id)));
       }
     }
+    final incomeIds = {
+      for (final c in ledger.incomeCategories)
+        if (c.removedFrom == null) c.name.toLowerCase(): c.id
+    };
     for (final r in rows) {
       final entry = r.isIncome
           ? Income(
@@ -603,7 +715,10 @@ class AppState extends ChangeNotifier {
               profileId: profile.id,
               amount: r.amount,
               day: r.day,
-              note: r.note.isEmpty && r.category != noCategoryName
+              categoryId: incomeIds[r.category.toLowerCase()],
+              note: r.note.isEmpty &&
+                      r.category != noCategoryName &&
+                      !incomeIds.containsKey(r.category.toLowerCase())
                   ? r.category
                   : r.note)
           : Expense(

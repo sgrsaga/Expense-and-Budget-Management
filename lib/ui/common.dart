@@ -117,6 +117,76 @@ class MonthHeading extends StatelessWidget {
       );
 }
 
+/// A label with an amount on the right, which shrinks rather than push the
+/// label away.
+class AmountRow extends StatelessWidget {
+  const AmountRow(this.label, this.amount,
+      {super.key, this.detail, this.strong = false, this.size = 16});
+  final String label;
+  final String amount;
+  final String? detail;
+  final bool strong;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: LayoutBuilder(
+            builder: (context, box) => Row(children: [
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label,
+                          style: TextStyle(
+                              fontSize: size,
+                              fontWeight: strong ? FontWeight.w800 : null)),
+                      if (detail case final d?)
+                        Text(d, style: TextStyle(color: context.colors.muted)),
+                    ]),
+              ),
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth * 0.55),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(amount,
+                      style: TextStyle(
+                          fontSize: size,
+                          fontWeight:
+                              strong ? FontWeight.w800 : FontWeight.w700,
+                          fontFeatures: figures)),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// Switches a business between its spending and its income.
+class IncomeSwitch extends StatelessWidget {
+  const IncomeSwitch({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    return SizedBox(
+      width: double.infinity,
+      child: SegmentedButton<bool>(
+        showSelectedIcon: false,
+        segments: const [
+          ButtonSegment(value: false, label: Text('Expenses')),
+          ButtonSegment(value: true, label: Text('Income')),
+        ],
+        selected: {state.showsIncome},
+        onSelectionChanged: (s) => state.showIncome(s.first),
+      ),
+    );
+  }
+}
+
 class ProfileButton extends StatelessWidget {
   const ProfileButton({super.key});
 
@@ -291,8 +361,10 @@ Future<(int, int)?> pickRange(BuildContext context, int first, int last,
     context: context,
     firstDate: _localDate(from),
     lastDate: _localDate(to),
-    initialDateRange:
-        DateTimeRange(start: _localDate(first), end: _localDate(last)),
+    // A financial year can reach beyond the months there are.
+    initialDateRange: DateTimeRange(
+        start: _localDate(first.clamp(from, to)),
+        end: _localDate(last.clamp(from, to))),
   );
   return picked == null
       ? null

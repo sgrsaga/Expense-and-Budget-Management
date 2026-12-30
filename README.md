@@ -16,7 +16,7 @@ The pictures use made-up entries.
 | Months | Business | Import | Themes |
 |:---:|:---:|:---:|:---:|
 | ![List of past months with totals](docs/images/months.png) | ![Income, expenses and profit for a shop](docs/images/business.png) | ![Checking a spreadsheet before importing it](docs/images/import.png) | ![Eight themes to choose from](docs/images/themes.png) |
-| Go to any past month or choose your own dates. Each month keeps its own budget. | A business profile adds income, profit, suppliers, customers and optional VAT. | Bring entries from another app as CSV, Excel or ODS, and check them first. | Give each profile its own colours. |
+| Go to any past month or choose your own dates. Each month keeps its own budget. | A business profile adds income by category, profit, tax for the financial year, suppliers, customers and optional VAT. | Bring entries from another app as CSV, Excel or ODS, and check them first. | Give each profile its own colours. |
 
 An investment profile treats budgets as targets, and its Portfolio tab compares what was put in
 with what it is worth now. Values are typed in, because the app has no internet access.
@@ -63,9 +63,10 @@ flutter build apk --release --target-platform android-arm64
 The install file is `build/app/outputs/flutter-apk/app-release.apk`. Leave out
 `--target-platform` for a larger file that also runs on older phones and emulators.
 
-For Google Play, build a bundle instead. It is saved as
-`build/app/outputs/bundle/release/app-release.aab`. The texts, pictures and steps for the store
-are in [docs/play-store](docs/play-store), and the privacy policy is in
+For Google Play, build a bundle instead. It is saved in
+`build/app/outputs/bundle/release` with its version in the name, such as
+`budget-cooler-1.3.0-15.aab`, next to an identical `app-release.aab`. The texts, pictures and steps
+for the store are in [docs/play-store](docs/play-store), and the privacy policy is in
 [docs/privacy-policy.md](docs/privacy-policy.md).
 
 ```bash

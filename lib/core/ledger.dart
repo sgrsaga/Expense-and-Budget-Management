@@ -4,6 +4,7 @@ import 'cycle.dart';
 import 'day.dart';
 import 'models.dart';
 import 'portfolio.dart';
+import 'tax.dart';
 
 /// One category's figures for one budget period, usually a month.
 class CategoryMonth {
@@ -33,6 +34,8 @@ class Ledger {
     this.income = const [],
     this.parties = const [],
     this.holdings = const [],
+    this.incomeCategories = const [],
+    this.taxRules = const [],
     this.today,
   })  : assert(starts.isNotEmpty),
         monthStarts = List.unmodifiable(starts) {
@@ -87,6 +90,57 @@ class Ledger {
 
   /// Values, sales and payouts of an investment profile, by day.
   final List<HoldingRecord> holdings;
+
+  final List<Category> incomeCategories;
+  final List<TaxRule> taxRules;
+
+  /// What income without a category is grouped under.
+  static const noCategory = '';
+
+  /// The income as books of its own, with its categories in place of those for
+  /// spending. A budget there is a target to reach.
+  late final Ledger incomeBook = () {
+    final known = {for (final c in incomeCategories) c.id};
+    String group(Income e) =>
+        known.contains(e.categoryId) ? e.categoryId! : noCategory;
+    final first = monthStarts.first;
+    return Ledger(
+      profile: profile,
+      starts: monthStarts,
+      categories: [
+        ...incomeCategories,
+        if (income.any((e) => group(e) == noCategory))
+          Category(
+            id: noCategory,
+            profileId: profile.id,
+            name: 'No category',
+            icon: 'cash',
+            color: 7,
+            position: 1 << 30,
+            settings: [
+              BudgetSetting(
+                  id: noCategory, fromStart: first, amount: 0, carryOver: false)
+            ],
+            // Never in use, so it only shows in periods with such income.
+            removedFrom: first,
+            isIncome: true,
+          ),
+      ],
+      expenses: [
+        for (final e in income)
+          Expense(
+              id: e.id,
+              profileId: e.profileId,
+              categoryId: group(e),
+              amount: e.amount,
+              day: e.day,
+              note: e.note,
+              partyId: e.partyId,
+              vat: e.vat),
+      ],
+      today: today,
+    );
+  }();
 
   late final Map<String, List<int>> _spent;
   late final Map<String, List<CategoryMonth>> _months;
@@ -175,6 +229,8 @@ class Ledger {
           income: income,
           parties: parties,
           holdings: holdings,
+          incomeCategories: incomeCategories,
+          taxRules: taxRules,
           today: today,
         );
 
@@ -197,6 +253,8 @@ class Ledger {
           income: income,
           parties: parties,
           holdings: holdings,
+          incomeCategories: incomeCategories,
+          taxRules: taxRules,
           today: today,
         );
 

@@ -1,5 +1,16 @@
 # Changes
 
+## 1.3.0
+
+- Delete a profile, from the profile menu. It asks first, can be undone for a few seconds, and leaves other profiles alone
+
+## 1.2.0
+
+- Income categories for business profiles, with an Expenses and Income switch on the Budget and Categories tabs. A category can have a target to reach. Older income shows under "No category" until you give it one
+- Financial year for business profiles: set its first and last day, and see the net profit before tax
+- Income tax: a tax-exempt amount and as many tax bands as you need, with the tax due and the profit after tax. New rates leave earlier years as they were
+- Reports and exports show income by category, and the tax when the dates are a financial year
+
 ## 1.1.0
 
 - Investment profiles, to plan how much to put into fixed deposits, gold, unit trusts, stocks, bonds and other types. A budget is a target to reach, so going past it is not a warning

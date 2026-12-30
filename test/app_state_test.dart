@@ -506,6 +506,14 @@ void main() {
         options: OpenDatabaseOptions(
             version: 1,
             onCreate: (db, _) async {
+              await db.execute('CREATE TABLE categories (id TEXT PRIMARY KEY, profile_id TEXT NOT NULL, '
+                  'name TEXT NOT NULL, icon TEXT NOT NULL, color INTEGER NOT NULL, '
+                  'position INTEGER NOT NULL, removed_from INTEGER, '
+                  'updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)');
+              await db.execute('CREATE TABLE income (id TEXT PRIMARY KEY, profile_id TEXT NOT NULL, '
+                  'amount INTEGER NOT NULL, day INTEGER NOT NULL, note TEXT NOT NULL, '
+                  'party_id TEXT, vat_rate INTEGER, vat_amount INTEGER NOT NULL, '
+                  'updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)');
               await db.execute('CREATE TABLE budget_settings (id TEXT PRIMARY KEY, '
                   'category_id TEXT NOT NULL, from_start INTEGER NOT NULL, '
                   'amount INTEGER NOT NULL, carry_over INTEGER NOT NULL, '

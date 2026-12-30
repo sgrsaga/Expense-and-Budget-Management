@@ -1,50 +1,56 @@
-# Privacy policy for Budget Cooler
+# Privacy Policy
 
-Effective 30 December 2026
+**App:** Budget Cooler (`com.budgetcooler.app`)\
+**Developer:** [sgrsaga](https://github.com/sgrsaga)\
+**Effective date:** 30 December 2026
 
-This policy covers the Android app Budget Cooler (`com.budgetcooler.app`), made by the developer
-[sgrsaga](https://github.com/sgrsaga).
+Budget Cooler is an offline budget app. **All your data is stored on your phone. We do not collect
+it, receive it or share it with anyone.**
 
-**Budget Cooler does not collect or share your data. What you enter stays on your phone.** The
-app has no account, no ads, no analytics and no internet permission.
+## Information the app stores
 
-## What the app stores on your phone
+The app stores only what you enter, such as budgets, expenses, income, investments, tax settings,
+reminders, notes, and the names and tax numbers of suppliers and customers. If you set a PIN, only
+a scrambled (hashed) form of it is stored.
 
-- Your budgets, categories, expenses, income, notes, reminders and settings
-- Your investments and what you say they are worth, if you use an investment profile
-- Names and tax numbers of suppliers and customers, if you enter them
-- If you turn on the app lock, a scrambled (hashed) form of your PIN, never the PIN itself
+All of this stays in the app's private storage on your phone. The app has no account, no ads, no
+analytics or tracking, and no permission to use the internet.
 
-This is kept in the app's private storage, which Android protects from other apps. It is not
-sent to the developer or anyone else. The app also asks Android not to include it in automatic
-cloud backups.
+## Sharing
 
-## When data leaves the app
+We do not share or sell any data, because we never receive it.
 
-Only when you choose it. You can save or share a backup, spreadsheet or PDF. The file goes where
-you send it, and from then on the privacy terms of that app or service apply. Backup files are not
-encrypted, so keep them somewhere safe.
+You can choose to save or share a backup, spreadsheet or PDF. That file goes only where you send
+it. Backup files are not encrypted, so keep them somewhere safe.
 
 ## Permissions
 
-- **Notifications, exact alarms and running at start-up:** to show the reminders you create on
-  time, also after the phone restarts
-- **Fingerprint:** to unlock the app, if you turn it on. Android does the check, and the app only
-  learns whether it passed. It never receives your fingerprint
+- **Notifications, alarms and start-up:** to show your reminders on time, also after a restart
+- **Fingerprint:** to unlock the app, if you turn this on. Android checks your fingerprint, and
+  the app never receives it
 
-## Keeping and deleting data
+## Security
 
-Your data stays on the phone until you delete it. Uninstalling the app, or clearing its storage in
-Android's settings, deletes everything in the app. Files you saved or shared elsewhere have to be
-deleted there. The developer holds no copy, so can't restore or delete it for you.
+Android keeps the app's storage private from other apps. You can also lock the app with a PIN or
+fingerprint.
+
+## Keeping and deleting your data
+
+Your data stays on your phone for as long as you use the app. Items you delete no longer appear in
+the app or in new backups. To erase everything, uninstall the app or clear its storage in Android
+settings. Files you saved elsewhere must be deleted separately. We hold no copy, so we cannot
+recover your data.
 
 ## Children
 
-The app is not aimed at children, and it collects no data from anyone.
+The app is not aimed at children, and we collect no data from anyone.
 
-## Changes and contact
+## Changes to this policy
 
-Changes to this policy will be published on this page with a new date. For questions, use the
-developer email address on the app's Google Play page, or
-[open an issue](https://github.com/sgrsaga/Expense-and-Budget-Management/issues). Issues are
-public, so don't include personal or financial details.
+Any changes will be published on this page with a new date.
+
+## Contact
+
+Use the developer email address on the app's Google Play page, or
+[open an issue on GitHub](https://github.com/sgrsaga/Expense-and-Budget-Management/issues). Issues
+are public, so please do not include personal or financial details.

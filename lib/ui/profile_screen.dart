@@ -35,6 +35,43 @@ String profileLabel(ProfileKind kind) => switch (kind) {
 class ProfileSheet extends StatelessWidget {
   const ProfileSheet({super.key});
 
+  Future<void> _delete(BuildContext context) async {
+    final state = AppScope.read(context), ledger = state.ledger;
+    final navigator = Navigator.of(context), messenger = ScaffoldMessenger.of(context);
+    final sheet = ModalRoute.of(context)!;
+    final name = state.profile.name;
+    final entries =
+        ledger.expenses.length + ledger.income.length + ledger.holdings.length;
+    final agreed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete $name?'),
+        content: Text(
+            'This deletes ${entries == 0 ? '' : 'its $entries ${entries == 1 ? 'entry' : 'entries'}, '}'
+            'its categories, budgets and reminders. '
+            '${state.profiles.length > 1 ? 'Your other profiles stay as they are.' : 'It is your only profile, so you will then set up a new one.'}\n\n'
+            'You can undo this for a few seconds. After that, only a backup '
+            'brings it back.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          TextButton(
+              style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (agreed != true || !sheet.isActive) return;
+    navigator.pop();
+    // The sheet shows the profile until it has slid away.
+    await sheet.completed;
+    final undo = await state.deleteProfile();
+    showMessage(messenger, '$name deleted.', undo);
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
@@ -73,6 +110,12 @@ class ProfileSheet extends StatelessWidget {
           leading: const Icon(Icons.add),
           title: const Text('Add a profile'),
           onTap: () => open(const ProfileForm()),
+        ),
+        ListTile(
+          leading: Icon(Icons.delete_outline, color: context.colors.danger),
+          title: Text('Delete ${state.profile.name}',
+              style: TextStyle(color: context.colors.danger)),
+          onTap: () => _delete(context),
         ),
         const Divider(),
         ListTile(

@@ -178,7 +178,9 @@ void main() {
     final path = 'file:upgrade?mode=memory&cache=shared';
     final keep = await databaseFactoryFfiNoIsolate.openDatabase(path,
         options: OpenDatabaseOptions(singleInstance: false));
-    await keep.execute('CREATE TABLE marker (id TEXT)');
+    for (final table in ['categories', 'income', 'profiles']) {
+      await keep.execute('CREATE TABLE $table (id TEXT)');
+    }
     await keep.setVersion(5);
     final db = await AppDatabase.open(
         factory: databaseFactoryFfiNoIsolate, path: path);

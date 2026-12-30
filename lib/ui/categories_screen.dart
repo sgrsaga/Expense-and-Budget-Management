@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/ledger.dart';
 import 'category_form.dart';
 import 'common.dart';
 import 'theme.dart';
@@ -9,8 +10,12 @@ class CategoriesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = AppScope.of(context), ledger = state.ledger;
-    final categories = ledger.categoriesIn(ledger.currentIndex);
+    final state = AppScope.of(context), ledger = state.book;
+    final income = state.showsIncome;
+    final categories = [
+      for (final c in ledger.categoriesIn(ledger.currentIndex))
+        if (c.id != Ledger.noCategory) c
+    ];
     final total = categories.fold(0, (t, c) => t + ledger.currentBudget(c));
 
     return SafeArea(
@@ -18,10 +23,14 @@ class CategoriesScreen extends StatelessWidget {
         const Text('Categories',
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
         Text(
-            '${state.money(total)} ${state.profile.isInvestment ? 'to invest' : 'budgeted'} a ${state.unit} across ${categories.length} '
+            '${state.money(total)} ${income ? 'expected' : state.profile.isInvestment ? 'to invest' : 'budgeted'} a ${state.unit} across ${categories.length} '
             '${categories.length == 1 ? 'category' : 'categories'}',
             style: TextStyle(color: context.colors.muted)),
         const SizedBox(height: 8),
+        if (state.profile.isBusiness) ...[
+          const IncomeSwitch(),
+          const SizedBox(height: 8),
+        ],
         for (final c in categories) ...[
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -33,7 +42,7 @@ class CategoriesScreen extends StatelessWidget {
                 : 'Starts fresh each ${state.unit}'),
             trailing: Text(
               ledger.currentBudget(c) == 0
-                  ? 'Set ${state.profile.words.budget}'
+                  ? 'Set ${state.words.budget}'
                   : state.compact(ledger.currentBudget(c)),
               style: const TextStyle(
                   fontSize: 16, fontWeight: FontWeight.w700, fontFeatures: figures),
@@ -47,7 +56,7 @@ class CategoriesScreen extends StatelessWidget {
           style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(56),
               side: BorderSide(color: context.colors.ink, width: 2)),
-          onPressed: () => openScreen(context, const CategoryForm()),
+          onPressed: () => openScreen(context, CategoryForm(isIncome: income)),
           child: const Text('Add category'),
         ),
       ]),

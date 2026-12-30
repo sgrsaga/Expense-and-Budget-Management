@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart';
 import '../core/models.dart';
 import '../core/portfolio.dart';
 import '../core/reminder.dart';
+import '../core/tax.dart';
 
 /// SQLite storage on the phone. Every record has a unique ID and a change time,
 /// and deleting only marks a record, so that sync can be added later.
@@ -43,6 +44,16 @@ class AppDatabase {
       'category_id TEXT NOT NULL REFERENCES categories(id), kind TEXT NOT NULL, '
       'amount INTEGER NOT NULL, day INTEGER NOT NULL, counted INTEGER NOT NULL, '
       'note TEXT NOT NULL, $_meta)';
+  static const _isIncome = 'is_income INTEGER NOT NULL DEFAULT 0';
+  static const _incomeCategory = 'category_id TEXT REFERENCES categories(id)';
+  static const _year = [
+    'year_first INTEGER NOT NULL DEFAULT 0',
+    'year_last INTEGER NOT NULL DEFAULT 0',
+  ];
+  static const _taxRules = 'CREATE TABLE tax_rules (id TEXT PRIMARY KEY, '
+      'profile_id TEXT NOT NULL REFERENCES profiles(id), '
+      'from_day INTEGER NOT NULL, exempt INTEGER NOT NULL, '
+      'bands TEXT NOT NULL, $_meta)';
   static const _days = 'days INTEGER NOT NULL DEFAULT 30';
 
   static Future<void> _upgrade(Database db, int from, int to) async {
@@ -60,6 +71,14 @@ class AppDatabase {
     }
     if (from < 5) await db.execute(_reminders);
     if (from < 6) await db.execute(_holdings);
+    if (from < 7) {
+      await db.execute('ALTER TABLE categories ADD COLUMN $_isIncome');
+      await db.execute('ALTER TABLE income ADD COLUMN $_incomeCategory');
+      for (final column in _year) {
+        await db.execute('ALTER TABLE profiles ADD COLUMN $column');
+      }
+      await db.execute(_taxRules);
+    }
   }
 
   static Future<void> _create(Database db, int version) async {
@@ -69,7 +88,7 @@ class AppDatabase {
     await db.execute('CREATE TABLE profiles (id TEXT PRIMARY KEY, name TEXT NOT NULL, '
         'kind TEXT NOT NULL, currency TEXT NOT NULL, start_day INTEGER NOT NULL, '
         'next_start INTEGER NOT NULL, vat_registered INTEGER NOT NULL, '
-        'vat_rate INTEGER NOT NULL, $_theme, $_period, $_firstMonth, ${_custom.join(', ')}, $meta)');
+        'vat_rate INTEGER NOT NULL, $_theme, $_period, $_firstMonth, ${_custom.join(', ')}, ${_year.join(', ')}, $meta)');
     await db.execute('CREATE TABLE parties (id TEXT PRIMARY KEY, '
         'profile_id TEXT NOT NULL REFERENCES profiles(id), kind TEXT NOT NULL, '
         'name TEXT NOT NULL, tin TEXT NOT NULL, $meta)');
@@ -78,7 +97,7 @@ class AppDatabase {
     await db.execute('CREATE TABLE categories (id TEXT PRIMARY KEY, '
         'profile_id TEXT NOT NULL REFERENCES profiles(id), name TEXT NOT NULL, '
         'icon TEXT NOT NULL, color INTEGER NOT NULL, position INTEGER NOT NULL, '
-        'removed_from INTEGER, $meta)');
+        'removed_from INTEGER, $_isIncome, $meta)');
     await db.execute('CREATE TABLE budget_settings (id TEXT PRIMARY KEY, '
         'category_id TEXT NOT NULL REFERENCES categories(id), from_start INTEGER NOT NULL, '
         'amount INTEGER NOT NULL, carry_over INTEGER NOT NULL, $_months, $_days, $meta)');
@@ -86,9 +105,10 @@ class AppDatabase {
         'profile_id TEXT NOT NULL REFERENCES profiles(id), '
         'category_id TEXT NOT NULL REFERENCES categories(id), $entry, $meta)');
     await db.execute('CREATE TABLE income (id TEXT PRIMARY KEY, '
-        'profile_id TEXT NOT NULL REFERENCES profiles(id), $entry, $meta)');
+        'profile_id TEXT NOT NULL REFERENCES profiles(id), $entry, $_incomeCategory, $meta)');
     await db.execute(_reminders);
     await db.execute(_holdings);
+    await db.execute(_taxRules);
     await db.execute('CREATE TABLE app_settings (key TEXT PRIMARY KEY, value TEXT)');
     await db.execute('CREATE INDEX expenses_by_day ON expenses (profile_id, day)');
   }
@@ -115,20 +135,45 @@ class AppDatabase {
       });
 
   /// Marks many records as deleted together.
-  Future<void> remove(List<(String, String)> ids) => _db.transaction((tx) async {
+  Future<void> remove(List<(String, String)> ids) => _mark(ids, deleted: 1);
+
+  Future<void> _mark(List<(String, String)> ids, {required int deleted}) =>
+      _db.transaction((tx) async {
         final now = DateTime.now().millisecondsSinceEpoch;
         final batch = tx.batch();
         for (final (table, id) in ids) {
-          batch.update(table, {'deleted': 1, 'updated_at': now},
+          batch.update(table, {'deleted': deleted, 'updated_at': now},
               where: 'id = ?', whereArgs: [id]);
         }
         await batch.commit(noResult: true);
       });
 
-  static const _version = 6;
+  /// Marks a profile and everything in it as deleted, so that backups leave
+  /// it out too. Returns the records, for [bringBack].
+  Future<List<(String, String)>> removeProfile(String id) async {
+    final ids = <(String, String)>[
+      for (final t in _tables)
+        for (final r in await _db.query(t,
+            columns: ['id'],
+            where: 'deleted = 0 AND ${switch (t) {
+              'profiles' => 'id = ?',
+              'budget_settings' =>
+                'category_id IN (SELECT id FROM categories WHERE profile_id = ?)',
+              _ => 'profile_id = ?',
+            }}',
+            whereArgs: [id]))
+          (t, r['id'] as String)
+    ];
+    await remove(ids);
+    return ids;
+  }
+
+  Future<void> bringBack(List<(String, String)> ids) => _mark(ids, deleted: 0);
+
+  static const _version = 7;
   static const _tables = [
     'profiles', 'parties', 'months', 'categories', 'budget_settings', //
-    'expenses', 'income', 'reminders', 'holdings',
+    'expenses', 'income', 'reminders', 'holdings', 'tax_rules',
   ];
 
   /// Every record that isn't deleted, for a backup file. The app lock stays
@@ -160,8 +205,8 @@ class AppDatabase {
         final columns = {
           for (final c in await tx.rawQuery('PRAGMA table_info($t)')) c['name']
         };
-        // Older backups have no reminders, or no holdings.
-        final rows = t == 'reminders' || t == 'holdings'
+        // Older backups were made before some of the tables.
+        final rows = const {'reminders', 'holdings', 'tax_rules'}.contains(t)
             ? tables[t] ?? const []
             : tables[t];
         for (final row in rows as List) {
@@ -231,6 +276,14 @@ class AppDatabase {
             whereArgs: [profileId],
             orderBy: 'day, rowid'))
           HoldingRecord.fromRow(r)
+      ];
+
+  Future<List<TaxRule>> taxRules(String profileId) async => [
+        for (final r in await _db.query('tax_rules',
+            where: 'deleted = 0 AND profile_id = ?',
+            whereArgs: [profileId],
+            orderBy: 'from_day'))
+          TaxRule.fromRow(r)
       ];
 
   Future<List<Party>> parties(String profileId) async => [

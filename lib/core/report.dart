@@ -5,6 +5,7 @@ import 'ledger.dart';
 import 'models.dart';
 import 'money.dart';
 import 'portfolio.dart';
+import 'tax.dart';
 import 'vat.dart';
 
 /// Income and expenses between two days, with the profit and VAT of a business.
@@ -53,6 +54,23 @@ class Report {
 
   List<(String, int)> get incomeBySource => _group(
       income, (e) => ledger.party(e.partyId)?.name ?? 'No source given');
+  String? _incomeCategory(Income e) => ledger.incomeCategories
+      .where((c) => c.id == e.categoryId)
+      .firstOrNull
+      ?.name;
+  List<(String, int)> get incomeByCategory =>
+      _group(income, (e) => _incomeCategory(e as Income) ?? 'No category');
+
+  /// Tax on the profit by the rule for the year that ends on the last day, or
+  /// null when none is set.
+  TaxResult? get tax => TaxRule.forYear(ledger.taxRules, last)?.on(profit);
+
+  /// Whether the dates are those of a whole financial year.
+  bool get isFinancialYear {
+    final years = FinancialYears(ledger.profile);
+    return years[years.indexOf(first)] == (first, last);
+  }
+
   List<(String, int)> get expensesByCategory =>
       _group(expenses, (e) => ledger.category((e as Expense).categoryId).name);
 
@@ -101,7 +119,10 @@ class Report {
           isoDay(ledger.firstDay(ledger.monthIndexOf(e.day))),
           ledger.profile.name,
           e is Income ? 'Income' : ledger.profile.words.title,
-          e is Expense ? ledger.category(e.categoryId).name : '',
+          switch (e) {
+            Expense() => ledger.category(e.categoryId).name,
+            Income() => _incomeCategory(e) ?? '',
+          },
           if (business) ...[
             ledger.party(e.partyId)?.name ?? '',
             ledger.party(e.partyId)?.tin ?? '',
@@ -146,6 +167,8 @@ class Report {
       ('title', ledger.profile.name, ''),
       ('note', '${fullDay(first)} to ${fullDay(last)}', ''),
       if (business) ...[
+        ('heading', 'Income by category$suffix', ''),
+        for (final (name, v) in incomeByCategory) ('row', name, money(v)),
         ('heading', 'Income by source$suffix', ''),
         for (final (name, v) in incomeBySource) ('row', name, money(v)),
         ('total', 'Total income', money(incomeTotal)),
@@ -164,6 +187,18 @@ class Report {
         ],
         ('heading', profit < 0 ? 'Loss' : 'Profit', ''),
         ('total', 'Income minus expenses', money(profit)),
+        if (isFinancialYear)
+          if (tax case final t?) ...[
+            ('heading', 'Income tax for the financial year', ''),
+            ('row', 'Net profit before tax', money(t.profit)),
+            ('row', 'Exempt amount', money(t.exempt)),
+            ('row', 'Taxable income', money(t.taxable)),
+            for (final s in t.steps)
+              ('row', '${rateText(s.rate)}% of ${money(s.amount)}', money(s.tax)),
+            ('total', 'Tax due', money(t.due)),
+            ('row', 'Profit after tax', money(t.afterTax)),
+            ('note', 'An estimate from the entries in the app, not a tax return.', ''),
+          ],
       ],
       if (ledger.profile.isInvestment && portfolio.holdings.isNotEmpty) ...[
         ('heading', 'Portfolio, everything up to now', ''),

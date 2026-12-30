@@ -104,7 +104,7 @@ List<CategoryFigures> _mostUsed(List<CategoryFigures> items) => [
 /// Such as "Rs 400 left of Rs 1,000".
 String _balance(BuildContext context, CategoryMonth m) {
   final state = AppScope.of(context), money = state.compact;
-  final words = state.profile.words;
+  final words = state.words;
   return m.trackOnly
       ? 'no ${words.budget}'
       : '${money(m.remaining.abs())} ${m.isOver ? words.overOf : words.leftOf} ${money(m.available)}';
@@ -113,7 +113,7 @@ String _balance(BuildContext context, CategoryMonth m) {
 /// Whether to warn about a category. Putting more than planned into an
 /// investment is no reason to.
 bool _bad(BuildContext context, CategoryMonth m) =>
-    m.isOver && !AppScope.of(context).profile.isInvestment;
+    m.isOver && !AppScope.of(context).hasTargets;
 
 /// One tap target that is read out as a single sentence.
 class _Target extends StatelessWidget {
@@ -125,7 +125,7 @@ class _Target extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (c, m) = item;
-    final words = AppScope.of(context).profile.words;
+    final words = AppScope.of(context).words;
     return Semantics(
       button: true,
       excludeSemantics: true,
@@ -235,7 +235,7 @@ class _Columns extends StatelessWidget {
         amount <= 0 ? 0 : max(3, amount / top * _height);
     final small = TextStyle(fontSize: 12, color: colors.ink, fontFeatures: figures);
     final over = items.any((i) => _bad(context, i.$2));
-    final words = AppScope.of(context).profile.words;
+    final words = AppScope.of(context).words;
     Widget key(Color color, String text, {double height = 12}) =>
         Row(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 14, height: height, color: color),
@@ -356,7 +356,7 @@ class _HeatMap extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors, money = AppScope.of(context).compact;
     final small = TextStyle(fontSize: 13, color: colors.muted);
-    final profile = AppScope.of(context).profile;
+    final state = AppScope.of(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Text('0%', style: small),
@@ -373,7 +373,7 @@ class _HeatMap extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         Flexible(child: Text(
-                profile.isInvestment
+                state.hasTargets
                     ? '100% of target reached'
                     : '100% of budget used',
                 style: small)),
@@ -391,7 +391,7 @@ class _HeatMap extends StatelessWidget {
         ),
         children: [
           for (final item in items)
-            _tile(colors, money, item, profile.words, _bad(context, item.$2))
+            _tile(colors, money, item, state.words, _bad(context, item.$2))
         ],
       ),
     ]);
@@ -569,7 +569,7 @@ class _Pie extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors, money = AppScope.of(context).compact;
     final total = items.fold(0, (t, i) => t + i.$2.spent);
-    final words = AppScope.of(context).profile.words;
+    final words = AppScope.of(context).words;
     final spent = [for (final i in items) if (i.$2.spent > 0) i];
     final others = _others(spent, total);
     final shown = spent.take(spent.length - others).toList();

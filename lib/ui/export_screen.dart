@@ -160,6 +160,8 @@ class _ExportScreenState extends State<ExportScreen> {
           _Bars(report.expensesByCategory),
         ],
         if (report.income.isNotEmpty) ...[
+          SectionTitle('Income by category$suffix'),
+          _Bars(report.incomeByCategory),
           SectionTitle('Income by source$suffix'),
           _Bars(report.incomeBySource),
         ],

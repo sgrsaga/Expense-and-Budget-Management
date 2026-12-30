@@ -62,6 +62,17 @@ android {
     }
 }
 
+// Keeps a copy of each bundle under its version, such as budget-cooler-1.3.0-15.aab. Flutter
+// itself needs the usual name, so that file stays too.
+val bundleFolder = layout.buildDirectory.dir("outputs/bundle/release")
+val bundleName = "budget-cooler-${flutter.versionName}-${flutter.versionCode}.aab"
+tasks.matching { it.name == "bundleRelease" }.configureEach {
+    doLast {
+        val folder = bundleFolder.get().asFile
+        folder.resolve("app-release.aab").copyTo(folder.resolve(bundleName), overwrite = true)
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

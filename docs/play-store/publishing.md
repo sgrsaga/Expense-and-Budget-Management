@@ -1,6 +1,6 @@
 # Publishing on Google Play
 
-Play Console's wording and menu order can change. The answers below fit version 1.1.0. Check them
+Play Console's wording and menu order can change. The answers below fit version 1.3.0. Check them
 again if the app ever gains internet access, ads, accounts or payments.
 
 ## 1. Before you start
@@ -44,7 +44,8 @@ It is shown publicly.
 ## 5. Internal test
 
 1. Go to **Testing > Internal testing**, and create a release.
-2. Accept **Play App Signing**, then upload `app-release.aab`.
+2. Accept **Play App Signing**, then upload the bundle with the
+   newest version in its name, such as `budget-cooler-1.3.0-15.aab`.
 3. Add your own address as a tester and open the link on your phone.
 4. A copy installed over USB has a different signature. Back up in the app, uninstall that copy,
    install from Google Play and restore.

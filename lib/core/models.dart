@@ -56,6 +56,20 @@ class Words {
     budget: 'target',
   );
 
+  static const forIncome = Words._(
+    expense: 'income',
+    expenses: 'income',
+    title: 'Income',
+    spent: 'received',
+    on: 'from',
+    spending: 'income',
+    left: 'to go',
+    leftOf: 'to go of',
+    over: 'extra',
+    overOf: 'above the target of',
+    budget: 'target',
+  );
+
   final String expense;
   final String expenses;
   final String title;
@@ -90,6 +104,8 @@ class Profile {
     this.customStart = 0,
     this.customDays = 30,
     this.view = BudgetView.jars,
+    this.yearFirst = 0,
+    this.yearLast = 0,
   });
 
   final String id;
@@ -132,13 +148,17 @@ class Profile {
   /// How the Budget screen shows the categories.
   final BudgetView view;
 
+  /// The dates the user set for one financial year, or 0 for the usual ones.
+  final int yearFirst;
+  final int yearLast;
+
   /// First day of the custom period that [day] is in.
   int customStartOf(int day) =>
       customStart + ((day - customStart) / customDays).floor() * customDays;
 
   Cycle get cycle => Cycle(period, firstMonth, startDay);
 
-  Profile copyWith({String? name, String? currency, int? startDay, int? nextStart, bool? vatRegistered, int? vatRate, String? theme, BudgetPeriod? period, int? firstMonth, int? customStart, int? customDays, BudgetView? view}) =>
+  Profile copyWith({String? name, String? currency, int? startDay, int? nextStart, bool? vatRegistered, int? vatRate, String? theme, BudgetPeriod? period, int? firstMonth, int? customStart, int? customDays, BudgetView? view, int? yearFirst, int? yearLast}) =>
       Profile(
         id: id,
         name: name ?? this.name,
@@ -154,6 +174,8 @@ class Profile {
         customStart: customStart ?? this.customStart,
         customDays: customDays ?? this.customDays,
         view: view ?? this.view,
+        yearFirst: yearFirst ?? this.yearFirst,
+        yearLast: yearLast ?? this.yearLast,
       );
 
   DbRow toRow() => {
@@ -171,6 +193,8 @@ class Profile {
         'custom_start': customStart,
         'custom_days': customDays,
         'budget_view': view.name,
+        'year_first': yearFirst,
+        'year_last': yearLast,
       };
 
   factory Profile.fromRow(DbRow r) => Profile(
@@ -189,6 +213,8 @@ class Profile {
         customDays: r['custom_days'] as int,
         view: BudgetView.values.asNameMap()[r['budget_view']] ??
             BudgetView.jars,
+        yearFirst: r['year_first'] as int,
+        yearLast: r['year_last'] as int,
       );
 }
 
@@ -256,6 +282,7 @@ class Category {
     required this.position,
     required this.settings,
     this.removedFrom,
+    this.isIncome = false,
   });
 
   final String id;
@@ -270,6 +297,9 @@ class Category {
 
   /// Start day of the first month without this category, if it was removed.
   final int? removedFrom;
+
+  /// Whether it groups money that comes in, such as Sales.
+  final bool isIncome;
 
   bool visibleIn(int monthStart) =>
       settings.first.fromStart <= monthStart &&
@@ -295,6 +325,7 @@ class Category {
         position: position,
         settings: settings,
         removedFrom: monthStart,
+        isIncome: isIncome,
       );
 
   DbRow toRow() => {
@@ -305,6 +336,7 @@ class Category {
         'color': color,
         'position': position,
         'removed_from': removedFrom,
+        'is_income': isIncome ? 1 : 0,
       };
 
   factory Category.fromRow(DbRow r, List<BudgetSetting> settings) => Category(
@@ -316,6 +348,7 @@ class Category {
         position: r['position'] as int,
         settings: settings,
         removedFrom: r['removed_from'] as int?,
+        isIncome: r['is_income'] == 1,
       );
 }
 
@@ -423,7 +456,7 @@ class Expense extends Entry {
       );
 }
 
-/// Money received. It never changes a category's budget.
+/// Money received. It never changes the budget of a category for spending.
 class Income extends Entry {
   const Income({
     required super.id,
@@ -433,7 +466,14 @@ class Income extends Entry {
     super.note,
     super.partyId,
     super.vat,
+    this.categoryId,
   });
+
+  /// Null for income from before there were income categories.
+  final String? categoryId;
+
+  @override
+  DbRow toRow() => {...super.toRow(), 'category_id': categoryId};
 
   factory Income.fromRow(DbRow r) => Income(
         id: r['id'] as String,
@@ -443,5 +483,6 @@ class Income extends Entry {
         note: r['note'] as String,
         partyId: r['party_id'] as String?,
         vat: _vatFrom(r),
+        categoryId: r['category_id'] as String?,
       );
 }

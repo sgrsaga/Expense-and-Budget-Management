@@ -7,6 +7,7 @@ import 'common.dart';
 import 'details_screen.dart';
 import 'expense_form.dart';
 import 'holding_form.dart';
+import 'income_category_screen.dart';
 import 'income_form.dart';
 import 'period_chart.dart';
 import 'portfolio_screen.dart';
@@ -40,7 +41,10 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final profile = AppScope.of(context).profile;
     final business = profile.isBusiness, investing = profile.isInvestment;
+    final state = AppScope.of(context);
     final tab = _tab == 4 && !business && !investing ? 0 : _tab;
+    final income = tab == 4 && business ||
+        (tab == 0 || tab == 3) && state.showsIncome;
     return OpenDetails(
       open: (category) => setState(() {
         _detailsCategory = category;
@@ -49,10 +53,12 @@ class _HomeShellState extends State<HomeShell> {
       child: Scaffold(
       body: switch (tab) {
         0 => BudgetScreen(
-            onOpenCategory: (id) => setState(() {
-                  _detailsCategory = id;
-                  _tab = 1;
-                })),
+            onOpenCategory: (id) => state.showsIncome
+                ? openScreen(context, IncomeCategoryScreen(categoryId: id))
+                : setState(() {
+                    _detailsCategory = id;
+                    _tab = 1;
+                  })),
         1 => DetailsScreen(
             categoryId: _detailsCategory,
             onCategory: (id) => setState(() => _detailsCategory = id)),
@@ -65,16 +71,17 @@ class _HomeShellState extends State<HomeShell> {
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: context.colors.primary,
         foregroundColor: context.colors.onPrimary,
-        onPressed: tab == 4
-            ? () => openScreen(context,
-                investing ? const HoldingForm() : const IncomeForm())
-            : _addExpense,
+        onPressed: income
+            ? () => openScreen(context, const IncomeForm())
+            : tab == 4
+                ? () => openScreen(context, const HoldingForm())
+                : _addExpense,
         icon: const Icon(Icons.add),
-        label: Text(tab != 4
-            ? profile.words.title
-            : investing
+        label: Text(income
+            ? 'Income'
+            : tab == 4
                 ? 'Record'
-                : 'Income'),
+                : profile.words.title),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,

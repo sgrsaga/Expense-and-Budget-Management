@@ -39,7 +39,8 @@ REMEMBER YOUR BILLS
 • Once, or every day, week, month or year
 
 FOR SMALL BUSINESSES
-• Record income and expenses, and see your profit
+• Record income and expenses by category, and see your profit
+• Set your financial year, tax-exempt amount and tax bands to estimate the tax due
 • Keep track of suppliers and customers
 • Optional VAT on each entry
 
@@ -56,7 +57,7 @@ PRIVATE BY DESIGN
 
 Your data is only on your phone, so make a backup now and then, and before you change phones.
 
-Budget Cooler is a record-keeping tool. It does not connect to your bank, move money or give financial advice.
+Budget Cooler is a record-keeping tool. It does not connect to your bank, move money or give financial or tax advice. Tax amounts are estimates from what you enter.
 ```
 
 ## Pictures
@@ -76,7 +77,7 @@ All are in [images](images). The entries in them are made up.
 | Phone screenshot 7 | `7-night.png` | Category jars in the dark theme |
 | Phone screenshot 8 | `8-themes.png` | Eight colour themes to choose from |
 
-## Release notes for 1.1.0
+## Release notes for 1.3.0
 
 At most 500 characters. These are for the first release on Google Play.
 
@@ -85,11 +86,11 @@ Welcome to Budget Cooler!
 
 • Budgets by month, quarter, half year, year or your own dates
 • Jars, bars, heat map and pie chart views
-• Home, business and investment profiles
-• Investment targets, with gain or loss for gold, stocks, deposits and more
+• Add or delete home, business and investment profiles
+• Investment targets, with gain or loss
 • Reports to compare months
 • Bill reminders
-• Income, profit and VAT for business
+• Business income by category, VAT, and profit and tax for your financial year
 • Import CSV, Excel or ODS; export CSV or PDF
 • PIN and fingerprint lock
 • Backup and restore
